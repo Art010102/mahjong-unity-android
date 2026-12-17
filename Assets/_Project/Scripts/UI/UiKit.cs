@@ -22,13 +22,35 @@ namespace Mahjong.UI
         private static Sprite _rounded;
         private static Sprite _circle;
 
+        /// <summary>
+        /// One dynamic font for all 40 languages. The built-in legacy
+        /// font has no Chinese or Japanese glyphs, so the game asks the
+        /// operating system for a font chain instead: Android ships
+        /// Noto Sans CJK and Noto Sans on every device, Windows ships
+        /// Segoe UI with Yu Gothic and Microsoft YaHei. Unity falls
+        /// through the list per glyph, so Latin, Cyrillic, Greek, zh
+        /// and ja all render without boxes. The legacy font stays as
+        /// the last resort so text never disappears entirely.
+        /// </summary>
         public static Font Font
         {
             get
             {
                 if (_font == null)
-                    _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")
-                            ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+                {
+                    _font = Font.CreateDynamicFontFromOSFont(new[]
+                    {
+                        "Noto Sans CJK JP", "Noto Sans CJK SC", "Noto Sans CJK",
+                        "Noto Sans", "Roboto",
+                        "Segoe UI", "Yu Gothic UI", "Yu Gothic",
+                        "Microsoft YaHei UI", "Microsoft YaHei",
+                        "PingFang SC", "Hiragino Sans",
+                        "Arial Unicode MS", "Helvetica Neue", "Arial"
+                    }, 32);
+                    if (_font == null)
+                        _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")
+                                ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+                }
                 return _font;
             }
         }
@@ -151,6 +173,11 @@ namespace Mahjong.UI
             label.color = color;
             label.alignment = alignment;
             label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            // Long words in some of the 40 languages shrink to fit
+            // their box instead of spilling over the glass.
+            label.resizeTextForBestFit = true;
+            label.resizeTextMaxSize = fontSize;
+            label.resizeTextMinSize = Mathf.Max(16, Mathf.RoundToInt(fontSize * 0.52f));
             label.raycastTarget = false;
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.verticalOverflow = VerticalWrapMode.Overflow;

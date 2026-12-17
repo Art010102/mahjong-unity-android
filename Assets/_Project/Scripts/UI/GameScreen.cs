@@ -35,6 +35,7 @@ namespace Mahjong.UI
         private readonly Stack<TileData[]> _undoStack = new Stack<TileData[]>();
         private int _score;
         private int _combo;
+        private int _bestCombo;
         private float _comboTimer;
         private float _elapsed;
         private int _hintsUsed;
@@ -94,7 +95,7 @@ namespace Mahjong.UI
                 });
 
             Text title = UiKit.Label(hud, "Title",
-                "Уровень " + (_def.Index + 1) + " · " + _def.Name, 42, UiKit.Cream,
+                Loc.T("level_word") + " " + (_def.Index + 1) + "  ·  " + _def.Name, 42, UiKit.Cream,
                 TextAnchor.MiddleLeft);
             title.rectTransform.anchorMin = new Vector2(0f, 0.5f);
             title.rectTransform.anchorMax = new Vector2(0f, 0.5f);
@@ -148,11 +149,11 @@ namespace Mahjong.UI
             bar.offsetMin = new Vector2(22f, 16f);
             bar.offsetMax = new Vector2(-22f, 156f);
 
-            _hintCountLabel = MakeToolButton(bar, "Hint", "icon_hint", "Подсказка",
+            _hintCountLabel = MakeToolButton(bar, "Hint", "icon_hint", Loc.T("hint"),
                 new Vector2(-300f, 6f), OnHint);
-            _undoCountLabel = MakeToolButton(bar, "Undo", "icon_undo", "Отмена",
+            _undoCountLabel = MakeToolButton(bar, "Undo", "icon_undo", Loc.T("undo"),
                 new Vector2(0f, 6f), OnUndo);
-            _shuffleCountLabel = MakeToolButton(bar, "Shuffle", "icon_shuffle", "Мешать",
+            _shuffleCountLabel = MakeToolButton(bar, "Shuffle", "icon_shuffle", Loc.T("shuffle"),
                 new Vector2(300f, 6f), OnShuffle);
             RefreshCounts();
         }
@@ -228,8 +229,8 @@ namespace Mahjong.UI
         {
             _scoreLabel.text = _score.ToString();
             _timeLabel.text = FormatTime(_elapsed);
-            _leftLabel.text = "Плиток осталось: " + BoardModel.Remaining(_tiles) +
-                              "  ·  " + _def.ChapterName;
+            _leftLabel.text = Loc.F("tiles_left",
+                BoardModel.Remaining(_tiles), _def.ChapterName);
         }
 
         private void RefreshCounts()
@@ -293,13 +294,14 @@ namespace Mahjong.UI
             b.Removed = true;
             _undoStack.Push(new[] { a, b });
             _combo = _comboTimer > 0f ? _combo + 1 : 1;
+            if (_combo > _bestCombo) _bestCombo = _combo;
             _comboTimer = 4.5f;
             int gained = 100 + (_combo - 1) * 40 + a.Z * 15;
             _score += gained;
             AudioManager.Instance.PlayMatch(_combo);
             if (_combo >= 2)
             {
-                _comboLabel.text = "Комбо x" + _combo + "  +" + gained;
+                _comboLabel.text = Loc.F("combo", _combo, gained);
                 _comboLabel.rectTransform.localScale = Vector3.one * 1.35f;
                 StartCoroutine(Tween.Run(0.35f, Tween.EaseOutBack, t =>
                     _comboLabel.rectTransform.localScale =
@@ -439,30 +441,30 @@ namespace Mahjong.UI
         {
             if (_finished) return;
             RectTransform panel = MakePopup("PausePopup", new Vector2(760f, 860f));
-            Text title = UiKit.Label(panel, "Title", "Пауза", 68, UiKit.Cream);
+            Text title = UiKit.Label(panel, "Title", Loc.T("pause"), 68, UiKit.Cream);
             GameApp.PlaceCenter(title.rectTransform, new Vector2(0f, 320f),
                 new Vector2(600f, 90f));
             Text info = UiKit.Label(panel, "Info",
-                "Уровень " + (_def.Index + 1) + " · " + _def.Name +
-                "\nСчёт " + _score + "   Время " + FormatTime(_elapsed),
+                Loc.T("level_word") + " " + (_def.Index + 1) + "  ·  " + _def.Name +
+                "\n" + Loc.F("score_time", _score, FormatTime(_elapsed)),
                 36, new Color(1f, 0.97f, 0.90f, 0.85f), TextAnchor.MiddleCenter, false);
             GameApp.PlaceCenter(info.rectTransform, new Vector2(0f, 205f),
                 new Vector2(640f, 110f));
 
-            UiKit.PrimaryButton(panel, "Resume", "Продолжить", new Vector2(0.5f, 0.5f),
+            UiKit.PrimaryButton(panel, "Resume", Loc.T("resume"), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 60f), new Vector2(520f, 116f), () =>
                 {
                     AudioManager.Instance.Play("button");
                     ClosePopup();
                 }, "icon_play", UiKit.Jade);
-            UiKit.PrimaryButton(panel, "Restart", "Заново", new Vector2(0.5f, 0.5f),
+            UiKit.PrimaryButton(panel, "Restart", Loc.T("restart"), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -90f), new Vector2(520f, 116f), () =>
                 {
                     AudioManager.Instance.Play("button");
                     _app.StartLevel(_def.Index);
                 }, "icon_restart", new Color(0.16f, 0.34f, 0.48f, 1f));
             UiKit.PrimaryButton(panel, "Sound",
-                SaveData.SoundOn ? "Звук включён" : "Звук выключен",
+                SaveData.SoundOn ? Loc.T("sound_on") : Loc.T("sound_off"),
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(520f, 116f),
                 () =>
                 {
@@ -474,7 +476,7 @@ namespace Mahjong.UI
                     ShowPause();
                 }, SaveData.SoundOn ? "icon_sound_on" : "icon_sound_off",
                 new Color(0.30f, 0.26f, 0.42f, 1f));
-            UiKit.PrimaryButton(panel, "Home", "В меню", new Vector2(0.5f, 0.5f),
+            UiKit.PrimaryButton(panel, "Home", Loc.T("home"), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -390f + 60f), new Vector2(520f, 116f), () =>
                 {
                     AudioManager.Instance.Play("button");
@@ -487,18 +489,18 @@ namespace Mahjong.UI
             if (_finished) return;
             AudioManager.Instance.Play("lose", 0.8f);
             RectTransform panel = MakePopup("NoMovesPopup", new Vector2(780f, 700f));
-            Text title = UiKit.Label(panel, "Title", "Нет ходов", 64, UiKit.Cream);
+            Text title = UiKit.Label(panel, "Title", Loc.T("no_moves_title"), 64, UiKit.Cream);
             GameApp.PlaceCenter(title.rectTransform, new Vector2(0f, 245f),
                 new Vector2(640f, 90f));
             Text info = UiKit.Label(panel, "Info",
-                "Свободных пар не осталось.\nПеремешать плитки на столе?",
+                Loc.T("no_moves_text"),
                 37, new Color(1f, 0.97f, 0.90f, 0.88f), TextAnchor.MiddleCenter, false);
             GameApp.PlaceCenter(info.rectTransform, new Vector2(0f, 120f),
                 new Vector2(660f, 120f));
 
             bool canShuffle = _shufflesUsed < ShuffleLimit;
             UiKit.PrimaryButton(panel, "Shuffle",
-                canShuffle ? "Перемешать" : "Перемешивания кончились",
+                canShuffle ? Loc.T("shuffle_action") : Loc.T("shuffle_empty"),
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(560f, 120f),
                 () =>
                 {
@@ -507,7 +509,7 @@ namespace Mahjong.UI
                     if (canShuffle) OnShuffle();
                     else _app.StartLevel(_def.Index);
                 }, "icon_shuffle", UiKit.Jade);
-            UiKit.PrimaryButton(panel, "Undo", "Отменить ход",
+            UiKit.PrimaryButton(panel, "Undo", Loc.T("undo_move"),
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -195f), new Vector2(560f, 112f),
                 () =>
                 {
@@ -526,7 +528,7 @@ namespace Mahjong.UI
             int stars = 1;
             if (_elapsed < par * 1.7f && _hintsUsed <= 3) stars = 2;
             if (_elapsed < par && _hintsUsed <= 1 && _shufflesUsed == 0) stars = 3;
-            SaveData.RecordWin(_def.Index, stars, _score);
+            SaveData.RecordWin(_def.Index, stars, _score, _elapsed, _bestCombo);
             AudioManager.Instance.Play("win", 1f);
             _app.Fx.Confetti(80);
             StartCoroutine(WinPopupDelayed(stars, timeBonus));
@@ -548,7 +550,7 @@ namespace Mahjong.UI
             StartCoroutine(Tween.Run(0.6f, Tween.EaseOutBack,
                 t => trophy.localScale = Vector3.one * Mathf.Max(0f, t), null, 0.15f));
 
-            Text title = UiKit.Label(panel, "Title", "Уровень пройден", 62, UiKit.Cream);
+            Text title = UiKit.Label(panel, "Title", Loc.T("win_title"), 62, UiKit.Cream);
             GameApp.PlaceCenter(title.rectTransform, new Vector2(0f, 225f),
                 new Vector2(720f, 86f));
 
@@ -575,16 +577,15 @@ namespace Mahjong.UI
             }
 
             Text info = UiKit.Label(panel, "Info",
-                "Счёт " + _score + "   (бонус за время +" + timeBonus + ")" +
-                "\nВремя " + FormatTime(_elapsed) +
-                "   Рекорд " + SaveData.BestScore(_def.Index),
+                Loc.F("win_info", _score, timeBonus,
+                    FormatTime(_elapsed), SaveData.BestScore(_def.Index)),
                 37, new Color(1f, 0.97f, 0.90f, 0.90f), TextAnchor.MiddleCenter, false);
             GameApp.PlaceCenter(info.rectTransform, new Vector2(0f, -55f),
                 new Vector2(720f, 120f));
 
             bool hasNext = _def.Index + 1 < LevelCatalog.Count;
             UiKit.PrimaryButton(panel, "Next",
-                hasNext ? "Следующий уровень" : "Все уровни пройдены",
+                hasNext ? Loc.T("next_level") : Loc.T("all_done"),
                 new Vector2(0.5f, 0.5f), new Vector2(0f, -205f), new Vector2(580f, 124f),
                 () =>
                 {
@@ -592,14 +593,14 @@ namespace Mahjong.UI
                     if (hasNext) _app.StartLevel(_def.Index + 1);
                     else _app.ShowMap();
                 }, "icon_play", UiKit.Jade);
-            UiKit.PrimaryButton(panel, "Replay", "Ещё раз",
+            UiKit.PrimaryButton(panel, "Replay", Loc.T("replay"),
                 new Vector2(0.5f, 0.5f), new Vector2(-155f, -355f), new Vector2(290f, 108f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
                     _app.StartLevel(_def.Index);
                 }, "icon_restart", new Color(0.16f, 0.34f, 0.48f, 1f));
-            UiKit.PrimaryButton(panel, "Map", "Уровни",
+            UiKit.PrimaryButton(panel, "Map", Loc.T("levels_word"),
                 new Vector2(0.5f, 0.5f), new Vector2(155f, -355f), new Vector2(290f, 108f),
                 () =>
                 {

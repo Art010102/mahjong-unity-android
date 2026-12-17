@@ -61,7 +61,7 @@ public static class MahjongSetup
     public static void ConfigureAndroid()
     {
         PlayerSettings.companyName = "Art010102";
-        PlayerSettings.productName = "Mahjong: Sad Plitok";
+        PlayerSettings.productName = "Mahjong: Garten der Steine";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,
             "com.artemiev.mahjongsadplitok");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

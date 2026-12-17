@@ -142,7 +142,7 @@ namespace Mahjong.Core
             title.rectTransform.sizeDelta = new Vector2(900f, 140f);
             title.fontStyle = FontStyle.Bold;
 
-            Text subtitle = UiKit.Label(screen, "Subtitle", "Сад плиток", 44, UiKit.Gold);
+            Text subtitle = UiKit.Label(screen, "Subtitle", Loc.T("subtitle"), 44, UiKit.Gold);
             subtitle.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             subtitle.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             subtitle.rectTransform.anchoredPosition = new Vector2(0f, 165f);
@@ -164,7 +164,7 @@ namespace Mahjong.Core
             barFillImage.color = UiKit.Gold;
             barFillImage.raycastTarget = false;
 
-            Text stage = UiKit.Label(screen, "Stage", "Раскладываем плитки...", 34, UiKit.Cream);
+            Text stage = UiKit.Label(screen, "Stage", Loc.T("loading_stage1"), 34, UiKit.Cream);
             stage.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             stage.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             stage.rectTransform.anchoredPosition = new Vector2(0f, -135f);
@@ -172,10 +172,7 @@ namespace Mahjong.Core
 
             string[] tips =
             {
-                "Совет: свободная плитка открыта слева или справа и сверху ничем не накрыта.",
-                "Совет: цветы подходят к любым цветам, сезоны к любым сезонам.",
-                "Совет: быстрые пары подряд дают комбо и больше очков.",
-                "Совет: каждый уровень гарантированно имеет решение."
+                Loc.T("tip1"), Loc.T("tip2"), Loc.T("tip3"), Loc.T("tip4")
             };
             Text tip = UiKit.Label(screen, "Tip", tips[0], 31,
                 new Color(1f, 0.97f, 0.90f, 0.75f), TextAnchor.MiddleCenter, false);
@@ -186,8 +183,8 @@ namespace Mahjong.Core
 
             string[] stages =
             {
-                "Раскладываем плитки...", "Рисуем бамбук и драконов...",
-                "Зажигаем фонари...", "Настраиваем колокольчики..."
+                Loc.T("loading_stage1"), Loc.T("loading_stage2"),
+                Loc.T("loading_stage3"), Loc.T("loading_stage4")
             };
 
             // Decode art and audio in slices so the bar really moves.
@@ -210,7 +207,7 @@ namespace Mahjong.Core
             }
 
             barFill.anchorMax = new Vector2(1f, 0.88f);
-            stage.text = "Готово";
+            stage.text = Loc.T("loading_done");
             _loaded = true;
             AudioManager.Instance.StartMusic();
             yield return new WaitForSecondsRealtime(0.35f);
@@ -238,22 +235,22 @@ namespace Mahjong.Core
             PlaceCenter(title.rectTransform, new Vector2(0f, 335f), new Vector2(980f, 170f));
             title.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.55f);
 
-            Text subtitle = UiKit.Label(screen, "Subtitle", "Сад плиток", 52, UiKit.Gold);
+            Text subtitle = UiKit.Label(screen, "Subtitle", Loc.T("subtitle"), 52, UiKit.Gold);
             PlaceCenter(subtitle.rectTransform, new Vector2(0f, 225f), new Vector2(700f, 80f));
             MakeOrnament(screen, 150f);
 
             int nextLevel = SaveData.Unlocked;
             LevelDef def = LevelCatalog.Get(nextLevel);
             Text progress = UiKit.Label(screen, "Progress",
-                "Уровень " + (nextLevel + 1) + "  ·  " + def.ChapterName +
-                "   ★ " + SaveData.TotalStars + " / 300",
+                Loc.F("menu_progress", nextLevel + 1, def.ChapterName,
+                    SaveData.TotalStars),
                 36, new Color(1f, 0.97f, 0.90f, 0.92f));
             PlaceCenter(progress.rectTransform, new Vector2(0f, 55f), new Vector2(940f, 60f));
 
             var buttons = new System.Collections.Generic.List<RectTransform>();
             Button play = UiKit.PrimaryButton(screen, "Play",
-                "Играть  ·  " + (nextLevel + 1), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -80f), new Vector2(560f, 128f),
+                Loc.F("play", nextLevel + 1), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -60f), new Vector2(560f, 120f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
@@ -261,8 +258,8 @@ namespace Mahjong.Core
                 }, "icon_play", UiKit.Jade);
             buttons.Add((RectTransform)play.transform);
 
-            Button levels = UiKit.PrimaryButton(screen, "Levels", "Все уровни",
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -245f), new Vector2(560f, 112f),
+            Button levels = UiKit.PrimaryButton(screen, "Levels", Loc.T("all_levels"),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -205f), new Vector2(560f, 104f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
@@ -271,8 +268,8 @@ namespace Mahjong.Core
             buttons.Add((RectTransform)levels.transform);
 
             Button sound = UiKit.PrimaryButton(screen, "Sound",
-                SaveData.SoundOn ? "Звук включён" : "Звук выключен",
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -395f), new Vector2(560f, 112f),
+                SaveData.SoundOn ? Loc.T("sound_on") : Loc.T("sound_off"),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -560f), new Vector2(560f, 104f),
                 null, SaveData.SoundOn ? "icon_sound_on" : "icon_sound_off",
                 new Color(0.30f, 0.26f, 0.42f, 1f));
             sound.onClick.AddListener(() =>
@@ -283,6 +280,24 @@ namespace Mahjong.Core
                 AudioManager.Instance.Play("button");
                 ShowMenu();
             });
+            Button records = UiKit.PrimaryButton(screen, "Records", Loc.T("records"),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -325f), new Vector2(560f, 104f),
+                () =>
+                {
+                    AudioManager.Instance.Play("button");
+                    ShowRecords();
+                }, "icon_trophy", new Color(0.48f, 0.34f, 0.14f, 1f));
+            buttons.Add((RectTransform)records.transform);
+
+            Button language = UiKit.PrimaryButton(screen, "Language", Loc.T("language"),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -445f), new Vector2(560f, 104f),
+                () =>
+                {
+                    AudioManager.Instance.Play("button");
+                    ShowLanguage();
+                }, null, new Color(0.14f, 0.42f, 0.40f, 1f));
+            buttons.Add((RectTransform)language.transform);
+
             buttons.Add((RectTransform)sound.transform);
 
             // Cascade entrance.
@@ -303,7 +318,7 @@ namespace Mahjong.Core
             }
 
             Text footer = UiKit.Label(screen, "Footer",
-                "100 уровней  ·  каждая раскладка имеет решение", 30,
+                Loc.T("footer"), 30,
                 new Color(1f, 0.97f, 0.90f, 0.65f), TextAnchor.MiddleCenter, false);
             footer.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);
@@ -353,6 +368,28 @@ namespace Mahjong.Core
             ReplaceScreen(screen.gameObject);
             var map = screen.gameObject.AddComponent<LevelMapView>();
             map.Init(this);
+        }
+
+        public void ShowRecords()
+        {
+            SetBackground("bg_menu", 0.38f);
+            _fx.SetPetals(true);
+            ClearPopups();
+            RectTransform screen = UiKit.Full(_screenLayer, "RecordsScreen");
+            ReplaceScreen(screen.gameObject);
+            var records = screen.gameObject.AddComponent<RecordsView>();
+            records.Init(this);
+        }
+
+        public void ShowLanguage()
+        {
+            SetBackground("bg_menu", 0.38f);
+            _fx.SetPetals(true);
+            ClearPopups();
+            RectTransform screen = UiKit.Full(_screenLayer, "LanguageScreen");
+            ReplaceScreen(screen.gameObject);
+            var language = screen.gameObject.AddComponent<LanguageView>();
+            language.Init(this);
         }
 
         public void StartLevel(int level)

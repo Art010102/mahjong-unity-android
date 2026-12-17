@@ -29,21 +29,10 @@ namespace Mahjong.Levels
     public static class LevelCatalog
     {
         public const int Count = 100;
+        public const int TemplateCount = 20;
 
-        public static readonly string[] ChapterNames =
-        {
-            "Сад рассвета", "Бамбуковая роща", "Тихая река", "Храм на холме",
-            "Драконьи врата", "Лунный мост", "Крепость ветров", "Цветущая долина",
-            "Небесная пагода", "Зал императора"
-        };
-
-        public static readonly string[] TemplateNames =
-        {
-            "Черепаха", "Пирамида", "Крепость", "Дракон", "Мост",
-            "Сад", "Кольцо", "Крест", "Бабочка", "Пагода",
-            "Цветок", "Спираль", "Ворота", "Корабль", "Гора",
-            "Луна", "Звезда", "Сердце", "Волна", "Фонарь"
-        };
+        // Chapter and silhouette names are localized, see Loc.Chapter
+        // and Loc.Template, keys chapter_0..9 and template_0..19.
 
         public static LevelDef Get(int index)
         {
@@ -55,7 +44,7 @@ namespace Mahjong.Levels
             int layers = index < 12 ? 2 : index < 38 ? 3 : index < 72 ? 4 : 5;
             // Rotate templates so neighbours never repeat a silhouette,
             // and each chapter starts on a fresh shape.
-            int template = (index * 7 + chapter * 3) % TemplateNames.Length;
+            int template = (index * 7 + chapter * 3) % TemplateCount;
             return new LevelDef
             {
                 Index = index,
@@ -64,8 +53,8 @@ namespace Mahjong.Levels
                 Layers = layers,
                 Template = template,
                 Seed = 0x51AB3u + (uint)index * 2654435761u,
-                Name = TemplateNames[template],
-                ChapterName = ChapterNames[chapter]
+                Name = Loc.Template(template),
+                ChapterName = Loc.Chapter(chapter)
             };
         }
 

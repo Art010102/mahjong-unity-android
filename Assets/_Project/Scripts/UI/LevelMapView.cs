@@ -39,7 +39,7 @@ namespace Mahjong.UI
                     AudioManager.Instance.Play("button");
                     _app.ShowMenu();
                 });
-            Text title = UiKit.Label(header, "Title", "Уровни", 54, UiKit.Cream);
+            Text title = UiKit.Label(header, "Title", Loc.T("levels_title"), 54, UiKit.Cream);
             title.rectTransform.offsetMin = new Vector2(-160f, 0f);
             Text stars = UiKit.Label(header, "Stars",
                 "★ " + SaveData.TotalStars + " / 300", 40, UiKit.Gold,
@@ -83,7 +83,7 @@ namespace Mahjong.UI
                 RectTransform banner = UiKit.GlassPanel(_content, "Chapter" + chapter,
                     new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(820f, 116f), 0.50f);
                 Text chapterTitle = UiKit.Label(banner, "Title",
-                    "Глава " + (chapter + 1) + "  ·  " + LevelCatalog.ChapterNames[chapter],
+                    Loc.F("chapter_format", chapter + 1, Loc.Chapter(chapter)),
                     42, UiKit.Gold);
                 chapterTitle.rectTransform.offsetMin = new Vector2(0f, 8f);
                 int chapterStars = 0;
