@@ -78,7 +78,7 @@ Advertising ID: наш код его не читает, не хранит и н�
 
 При запуске на Android игра сама входит в Google Play Games, в главном меню справа сверху белая кнопка Google со статусом и именем игрока. Прогресс, звёзды, рекорды, язык и звук синхронизируются через Saved Games snapshot в Google аккаунт игрока: при входе, после победы и при сворачивании, слияние без потерь. Своих серверов и своего Google Cloud для сейвов не нужно, сейвы живут у Google в аккаунте игрока. Крашлоги собирает Firebase Crashlytics, включая NDK вариант для IL2CPP native крашей и необработанные C# исключения как non-fatal, с ключами версии, анонимного User ID, языка, экрана и уровня. Advertising ID в крашлоги не кладётся. Скрытый тест: пять нажатий по штампу версии в меню.
 
-Сейчас стоят заглушки, вход и крашлоги тихо выключены. Включить: числовой Project ID Play Games в `Assets/_Project/Scripts/PlayGames/PlayGamesConfig.cs` и три значения Firebase в `Assets/_Project/Scripts/Crash/CrashConfig.cs`. Пошаговая настройка консолей, OAuth credential с SHA-1, тестеры, Saved Games и проверка на телефоне: `docs/google-play-games-setup.md`.
+Сейчас стоят заглушки, вход и крашлоги тихо выключены. Включить: числовой Project ID Play Games в `Assets/_Project/Scripts/PlayGames/PlayGamesConfig.cs` и три значения Firebase в `Assets/_Project/Scripts/Crash/CrashConfig.cs`. Пошаговая настройка консолей, OAuth credential с SHA-1, тестеры Play Games по желанию, Saved Games и проверка на телефоне: `docs/google-play-games-setup.md`.
 
 ## Разрешения и данные
 

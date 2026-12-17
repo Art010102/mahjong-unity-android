@@ -131,7 +131,7 @@ Alle Screenshots auf Deutsch aufnehmen, passend zum Listing.
    Datenschutzeinstellungen und User ID in den Rekorden prüfen.
    Mit Test IDs muss Testwerbung erscheinen, mit eigenen IDs
    niemals auf eigene Werbung klicken.
-7. Persönliches Entwicklerkonto, das nach dem 13. November 2023
-   erstellt wurde: zuerst geschlossener Test mit mindestens
-   12 Testern über 14 Tage, danach Produktion beantragen.
-8. Entwicklerkonto kostet einmalig 25 USD, Identität wird geprüft.
+7. Veröffentlichung über ein Organisationskonto, ein geschlossener
+   Test mit 12 Testern ist nicht erforderlich.
+8. Entwicklerkonto kostet einmalig 25 USD, die Organisation wird
+   geprüft.
