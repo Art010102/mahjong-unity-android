@@ -20,8 +20,9 @@ namespace Mahjong.Crash
 
         private string _lastException;
         private float _lastExceptionAt;
+#if UNITY_ANDROID && !UNITY_EDITOR
         private string _screen = "loading";
-        private int _level = -1;
+#endif
 
         private const string BridgeClass =
             "com.artemiev.mahjong.crash.MahjongCrashlytics";
@@ -68,8 +69,9 @@ namespace Mahjong.Crash
         /// <summary>Current screen breadcrumb and custom key.</summary>
         public void SetScreen(string screen, int level = -1)
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
             _screen = screen;
-            _level = level;
+#endif
             SetKey("screen", screen);
             SetKey("level", level >= 0 ? (level + 1).ToString() : "");
             SetKey("language", Loc.Current);

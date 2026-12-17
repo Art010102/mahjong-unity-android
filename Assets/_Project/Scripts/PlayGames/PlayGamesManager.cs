@@ -38,9 +38,13 @@ namespace Mahjong.PlayGames
         /// <summary>Raised after a cloud merge changed local data.</summary>
         public event Action ProgressMerged;
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Bridge polling and sync state, used only on Android.
+        // Guarded so the editor compile stays warning free.
         private float _pollTimer;
         private bool _syncQueued;
         private bool _initialSyncDone;
+#endif
 
         private const string BridgeClass =
             "com.artemiev.mahjong.playgames.MahjongPlayGames";
@@ -82,7 +86,9 @@ namespace Mahjong.PlayGames
         /// </summary>
         public void RequestSync()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
             _syncQueued = true;
+#endif
         }
 
         private void OnApplicationPause(bool paused)

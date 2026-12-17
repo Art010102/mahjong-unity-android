@@ -33,8 +33,8 @@ public static class MahjongSetup
     private const string GeneratedArtFolder = "Assets/_Project/Generated/ReleaseArt";
 
     /// <summary>Release identity. The build menu verifies these values.</summary>
-    public const string ReleaseVersion = "1.5.1";
-    public const int ReleaseVersionCode = 16;
+    public const string ReleaseVersion = "1.5.2";
+    public const int ReleaseVersionCode = 17;
     public const string ReleaseBundleId = "com.artemiev.mahjongsadplitok";
     public const string ReleaseProductName = "Mahjong: Garten der Steine";
     public const string ReleaseCompanyName = "Artemiev";
@@ -96,7 +96,7 @@ public static class MahjongSetup
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        PlayerSettings.Android.androidIsGame = true;
+        PlayerSettings.Android.appCategory = "game";
         // Internet is required by the AdMob banner and UMP consent.
         // The ads library manifest declares it too; forcing it here
         // keeps the permission even if the library ever changes.
@@ -299,10 +299,17 @@ public static class MahjongSetup
         }
     }
 
-    /// <summary>Finds a type by full name across loaded assemblies.</summary>
+    /// <summary>
+    /// Finds a type by full name across loaded assemblies.
+    /// CurrentAssemblies returns only assemblies active in
+    /// Unity's managed environment; AppDomain.GetAssemblies
+    /// can hand back already unloaded ones (UAC0005).
+    /// </summary>
     public static Type FindTypeByName(string fullName)
     {
-        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        foreach (Assembly assembly in
+                 UnityEngine.Assemblies.CurrentAssemblies
+                     .GetLoadedAssemblies())
         {
             Type type = assembly.GetType(fullName);
             if (type != null) return type;

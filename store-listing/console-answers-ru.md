@@ -1,7 +1,7 @@
 # Ответы анкет Play Console: Mahjong: Garten der Steine
 
 Готовые ответы по разделам App content и Store listing. Вводить как есть,
-сборка 1.5.1: баннер AdMob внизу, автоматический вход Google Play Games,
+сборка 1.5.2: баннер AdMob внизу, автоматический вход Google Play Games,
 облачный прогресс Saved Games, крашлоги Firebase Crashlytics, без покупок,
 без своих серверов. Дата сверки с документацией Google: 18 декабря 2026.
 

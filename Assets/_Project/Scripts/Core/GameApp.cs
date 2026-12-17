@@ -25,7 +25,7 @@ namespace Mahjong.Core
 
         // Visible build stamp in the main menu, so it is obvious
         // at a glance which update actually reached this copy.
-        public const string BuildStamp = "Version 1.5.1 · 18.12.2026";
+        public const string BuildStamp = "Version 1.5.2 · 18.12.2026";
 
         private RectTransform _bgLayer;
         private RectTransform _screenLayer;

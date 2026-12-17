@@ -70,10 +70,15 @@ namespace Mahjong.Ads
         private Vector2Int _lastScreen;
         private Rect _lastSafeArea;
         private float _refreshDueAt = -1f;
-        private int _confirmedHeightPx;
+#if UNITY_ANDROID && !UNITY_EDITOR
         private int _confirmedGeneration = -1;
+        // Native banner confirmation state, read only by the
+        // Android bridge poll. Guarded so the editor compile
+        // does not flag write-only fields.
+        private int _confirmedHeightPx;
         private int _awaitGeneration = -1;
         private float _awaitUntil;
+#endif
         private bool _bridgeStarted;
 
         private static readonly string[] PromoKeys =
@@ -191,7 +196,9 @@ namespace Mahjong.Ads
                 _lastSafeArea = Screen.safeArea;
                 if (screenChanged)
                     _bannerHeightPixels = EstimateBannerHeightPixels();
+#if UNITY_ANDROID && !UNITY_EDITOR
                 _confirmedHeightPx = 0;
+#endif
                 // Rotation settles over a few frames and the safe
                 // area can lag the size. Recreate the native banner
                 // once, with the final insets, instead of thrashing
@@ -213,8 +220,10 @@ namespace Mahjong.Ads
                 // before confirming or unsuppressing, so the old
                 // banner with stale margins cannot flash back. The
                 // timeout covers refresh before ads initialize.
+#if UNITY_ANDROID && !UNITY_EDITOR
                 _awaitGeneration = _confirmedGeneration;
                 _awaitUntil = Time.realtimeSinceStartup + 2f;
+#endif
             }
 
             _pollTimer += Time.unscaledDeltaTime;
