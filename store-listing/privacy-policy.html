@@ -64,9 +64,37 @@ diese Schaltfläche angezeigt wird.</p>
 zurücksetzen oder löschen, unter Datenschutz und Werbung. Danach erhalten
 Apps eine neue ID oder nur Nullen.</p>
 
-<h2>Keine Konten, keine Käufe</h2>
-<p>Die App hat keine Benutzerkonten, keine In App Käufe und kein eigenes
-Tracking des Entwicklers.</p>
+<h2>Google Play Games und Cloud Fortschritt</h2>
+<p>Auf Android meldet die App dich beim Start automatisch bei Google Play
+Games Services an, eine Google Schaltfläche im Hauptmenü zeigt den
+Anmeldestatus. Dafür verarbeitet Google deine Play Games Spieler ID und
+deinen Spielernamen. Spielfortschritt, Rekorde, Sprache und Ton werden als
+Saved Games Snapshot in deinem eigenen Google Konto gespeichert. Der
+Entwickler betreibt dafür keine eigenen Server. Die App fragt keine
+E-Mail, keine Telefonnummer, keine Kontakte und keinen Standort ab.</p>
+<h2>Absturzberichte mit Firebase Crashlytics</h2>
+<p>Die App sendet Absturzberichte an Google Firebase Crashlytics: Stack
+Traces, Gerätemodell, OS Version, App Version, Sprache, Bildschirm, Level
+und die anonyme lokale User ID. Die Advertising ID kommt nie in
+Absturzberichte.</p>
+<h2>Datentabelle</h2>
+<ul>
+  <li>Anonyme lokale User ID: zufällige UUID auf dem Gerät, an
+      Absturzberichte angehängt, keine persönlichen Daten.</li>
+  <li>Advertising ID: nur innerhalb des Google Mobile Ads SDK, die App
+      selbst liest sie nie.</li>
+  <li>Play Games Spieler ID und Spielername: nur bei Google Play Games
+      Anmeldung, Verarbeitung durch Google.</li>
+  <li>Cloud Fortschritt: Level, Sterne, Rekorde, Sprache und Ton in deinem
+      Google Konto über Saved Games.</li>
+  <li>Absturz Diagnose: Stack Traces, Gerät und OS Version in Firebase
+      Crashlytics.</li>
+  <li>Nicht abgefragt: E-Mail, Telefon, Kontakte, genauer Standort, Fotos,
+      Dateien, Mikrofon, Kamera.</li>
+</ul>
+<h2>Keine Käufe</h2>
+<p>Die App hat keine In App Käufe und kein eigenes Tracking des Entwicklers
+über die oben beschriebenen Google Dienste hinaus.</p>
 
 <h2>Änderungen</h2>
 <p>Ändert sich die Datenverarbeitung, wird diese Erklärung aktualisiert
@@ -120,9 +148,36 @@ settings in the main menu or records screen when that button is shown.</p>
 Android settings, under Privacy and Ads. After that, apps receive a new
 ID or only zeros.</p>
 
-<h2 lang="en">No accounts, no purchases</h2>
-<p lang="en">The app has no user accounts, no in app purchases and no
-developer tracking of its own.</p>
+<h2 lang="en">Google Play Games and cloud progress</h2>
+<p lang="en">On Android the app signs you in automatically with Google Play
+Games Services at launch, and a Google button in the main menu shows the
+sign in status. Google processes your Play Games player ID and display
+name. Progress, records, language and sound are saved as a Saved Games
+snapshot in your own Google account. The developer runs no servers for
+this. The app does not request email, phone, contacts or location.</p>
+<h2 lang="en">Crash reports with Firebase Crashlytics</h2>
+<p lang="en">The app sends crash reports to Google Firebase Crashlytics:
+stack traces, device model, OS version, app version, language, screen,
+level and the anonymous local User ID. The Advertising ID is never put
+into crash reports.</p>
+<h2 lang="en">Data table</h2>
+<ul lang="en">
+  <li>Anonymous local User ID: random UUID on the device, attached to crash
+      reports, no personal data.</li>
+  <li>Advertising ID: only inside the Google Mobile Ads SDK, the app itself
+      never reads it.</li>
+  <li>Play Games player ID and player name: only when signed in, processed
+      by Google.</li>
+  <li>Cloud progress: levels, stars, records, language and sound in your
+      Google account through Saved Games.</li>
+  <li>Crash diagnostics: stack traces, device and OS version in Firebase
+      Crashlytics.</li>
+  <li>Not requested: email, phone, contacts, precise location, photos,
+      files, microphone, camera.</li>
+</ul>
+<h2 lang="en">No purchases</h2>
+<p lang="en">The app has no in app purchases and no developer tracking of
+its own beyond the Google services described above.</p>
 
 <h2 lang="en">Changes</h2>
 <p lang="en">If data processing changes, this policy will be updated and

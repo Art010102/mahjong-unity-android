@@ -186,7 +186,7 @@ def check_text():
     print("loc: %d languages, keys per language min %d max %d"
           % (len(langs), min(counts.values()), max(counts.values())))
     fails = 0
-    if len(langs) != 40 or set(counts.values()) != {95}:
+    if len(langs) != 40 or set(counts.values()) != {105}:
         print("  FAIL localization shape changed")
         fails += 1
     for lang in ("de", "fi"):

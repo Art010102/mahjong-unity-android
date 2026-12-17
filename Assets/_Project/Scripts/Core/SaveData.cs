@@ -112,6 +112,36 @@ namespace Mahjong.Core
             PlayerPrefs.Save();
         }
 
+        /// <summary>
+        /// Writes a merged cloud save into PlayerPrefs. Values are
+        /// already merged without losses by PlayGames CloudSave:
+        /// maximum stars, scores, combos and unlocked, minimum
+        /// best times.
+        /// </summary>
+        public static void ApplyCloudMerge(int unlocked, int[] stars,
+            int[] bestScores, float[] bestTimes, int[] bestCombos,
+            float totalPlayTime)
+        {
+            if (unlocked > Unlocked) Unlocked = unlocked;
+            for (int i = 0; i < LevelCount; i++)
+            {
+                if (stars[i] > Stars(i))
+                    PlayerPrefs.SetInt(KeyStars + i,
+                        Mathf.Clamp(stars[i], 0, 3));
+                if (bestScores[i] > BestScore(i))
+                    PlayerPrefs.SetInt(KeyBest + i, bestScores[i]);
+                float bestTime = BestTime(i);
+                if (bestTimes[i] > 0f &&
+                    (bestTime <= 0f || bestTimes[i] < bestTime))
+                    PlayerPrefs.SetFloat(KeyBestTime + i, bestTimes[i]);
+                if (bestCombos[i] > BestCombo(i))
+                    PlayerPrefs.SetInt(KeyBestCombo + i, bestCombos[i]);
+            }
+            if (totalPlayTime > TotalPlayTime)
+                PlayerPrefs.SetFloat(KeyTotalTime, totalPlayTime);
+            PlayerPrefs.Save();
+        }
+
         public static bool SoundOn
         {
             get { return PlayerPrefs.GetInt(KeySound, 1) == 1; }

@@ -1,4 +1,6 @@
-// Mahjong ads library: Google Mobile Ads SDK plus UMP consent.
+// Mahjong Android library: Google Mobile Ads SDK plus UMP consent,
+// Play Games Services v2 and Firebase Crashlytics, all through
+// thin Java bridges, no Unity plugins and no binary files.
 // Versions follow Google's Unity plugin manual dependency list:
 // play-services-ads 25.6.0 and user-messaging-platform 4.0.0.
 // Minimum API 24 is required by the ads SDK, the game uses 26.
@@ -13,6 +15,9 @@ repositories {
 dependencies {
     implementation 'com.google.android.gms:play-services-ads:25.6.0'
     implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    implementation 'com.google.android.gms:play-services-games-v2:22.1.0'
+    implementation 'com.google.firebase:firebase-crashlytics:21.1.0'
+    implementation 'com.google.firebase:firebase-crashlytics-ndk:21.1.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.lifecycle:lifecycle-process:2.6.2'
     implementation 'androidx.fragment:fragment:1.7.1'

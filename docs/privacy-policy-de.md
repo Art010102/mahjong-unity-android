@@ -1,6 +1,6 @@
 # Datenschutzerklärung: Mahjong: Garten der Steine
 
-Stand: 17. Dezember 2026
+Stand: 18. Dezember 2026
 
 Verantwortlicher Entwickler: Art010102
 Kontakt: [vor Veröffentlichung E-Mail Adresse des Entwicklers eintragen]
@@ -56,10 +56,50 @@ Die Advertising ID kannst du jederzeit in den Android
 Einstellungen zurücksetzen oder löschen, unter Datenschutz und
 Werbung. Danach erhalten Apps eine neue ID oder nur Nullen.
 
-## Keine Konten, keine Käufe
+## Google Play Games und Cloud Fortschritt
 
-Die App hat keine Benutzerkonten, keine In App Käufe und kein
-eigenes Tracking des Entwicklers.
+Auf Android meldet die App dich beim Start automatisch bei
+Google Play Games Services an, eine Google Schaltfläche im
+Hauptmenü zeigt den Anmeldestatus. Dafür verarbeitet Google
+deine Play Games Spieler ID und deinen Spielernamen. Dein
+Spielfortschritt, Rekorde, Sprache und Ton Einstellung werden
+als Saved Games Snapshot in deinem eigenen Google Konto
+gespeichert und kommen so auf einem neuen Gerät zurück. Der
+Entwickler betreibt dafür keine eigenen Server und kann deinen
+Cloud Spielstand nicht lesen. Die App fragt keine E-Mail, keine
+Telefonnummer, keine Kontakte und keinen Standort ab. Das Play
+Games Konto verwaltest du in den Android Einstellungen.
+
+## Absturzberichte mit Firebase Crashlytics
+
+Die App sendet Absturzberichte an Google Firebase Crashlytics,
+damit Fehler gefunden und behoben werden können: Stack Traces,
+Gerätemodell, Version des Betriebssystems, App Version, Sprache,
+aktueller Bildschirm und Level sowie die oben beschriebene
+anonyme lokale User ID. Die Advertising ID kommt nie in
+Absturzberichte. Für Absturzberichte werden keine E-Mail, kein
+Telefon, keine Kontakte und kein Standort erhoben.
+
+## Datentabelle
+
+- Anonyme lokale User ID: zufällige UUID auf dem Gerät, in den
+  Rekorden angezeigt, an Absturzberichte angehängt, keine
+  persönlichen Daten.
+- Advertising ID: nur innerhalb des Google Mobile Ads SDK für
+  Werbung, die App selbst liest sie nie.
+- Play Games Spieler ID und Spielername: nur bei Anmeldung bei
+  Google Play Games, Verarbeitung durch Google.
+- Cloud Fortschritt: Level, Sterne, Rekorde, Sprache und Ton in
+  deinem Google Konto über Saved Games.
+- Absturz Diagnose: Stack Traces, Gerät und OS Version in
+  Firebase Crashlytics.
+- Nicht abgefragt: E-Mail, Telefon, Kontakte, genauer Standort,
+  Fotos, Dateien, Mikrofon, Kamera.
+
+## Keine Käufe
+
+Die App hat keine In App Käufe und kein eigenes Tracking des
+Entwicklers über die oben beschriebenen Google Dienste hinaus.
 
 ## Änderungen
 

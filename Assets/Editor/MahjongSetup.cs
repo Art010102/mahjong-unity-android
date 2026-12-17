@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Mahjong.Ads;
+using Mahjong.PlayGames;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
@@ -32,8 +33,8 @@ public static class MahjongSetup
     private const string GeneratedArtFolder = "Assets/_Project/Generated/ReleaseArt";
 
     /// <summary>Release identity. The build menu verifies these values.</summary>
-    public const string ReleaseVersion = "1.4";
-    public const int ReleaseVersionCode = 14;
+    public const string ReleaseVersion = "1.5";
+    public const int ReleaseVersionCode = 15;
     public const string ReleaseBundleId = "com.artemiev.mahjongsadplitok";
     public const string ReleaseProductName = "Mahjong: Garten der Steine";
     public const string ReleaseCompanyName = "Artemiev";
@@ -472,6 +473,7 @@ public static class MahjongSetup
         EnsureUrp();
         ConfigureAndroid();
         SyncAdMobManifest();
+        SyncPlayGamesManifest();
 
         bool sceneExists = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null;
         if (!sceneExists)
@@ -530,6 +532,31 @@ public static class MahjongSetup
             AssetDatabase.Refresh();
             Debug.Log("Mahjong: AdMob App ID synced into Android manifest" +
                       (AdsConfig.UseTestAds ? " (test ID)." : "."));
+        }
+    }
+
+    /// <summary>
+    /// Keeps the Play Games APP_ID in the library manifest equal
+    /// to PlayGamesConfig.PlayGamesAppId, so pasting the numeric
+    /// project ID from Play Console is a single edit there.
+    /// </summary>
+    private static void SyncPlayGamesManifest()
+    {
+        const string manifestPath =
+            "Assets/Plugins/Android/MahjongAds.androidlib/src/main/AndroidManifest.xml";
+        if (!File.Exists(manifestPath)) return;
+        string text = File.ReadAllText(manifestPath);
+        string updated = Regex.Replace(text,
+            "(com\\.google\\.android\\.gms\\.games\\.APP_ID\"\\s+android:value=\")[^\"]*(\")",
+            "${1}" + PlayGamesConfig.PlayGamesAppId + "${2}");
+        if (updated != text)
+        {
+            File.WriteAllText(manifestPath, updated);
+            AssetDatabase.Refresh();
+            Debug.Log("Mahjong: Play Games project ID synced into " +
+                      "Android manifest" +
+                      (PlayGamesConfig.IsConfigured
+                          ? "." : " (placeholder, sign in off)."));
         }
     }
 

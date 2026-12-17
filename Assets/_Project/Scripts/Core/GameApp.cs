@@ -2,7 +2,9 @@ using System.Collections;
 using Mahjong.Ads;
 using Mahjong.Audio;
 using Mahjong.Effects;
+using Mahjong.Crash;
 using Mahjong.Levels;
+using Mahjong.PlayGames;
 using Mahjong.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -22,7 +24,7 @@ namespace Mahjong.Core
 
         // Visible build stamp in the main menu, so it is obvious
         // at a glance which update actually reached this copy.
-        public const string BuildStamp = "Version 1.4 · 18.12.2026";
+        public const string BuildStamp = "Version 1.5 · 18.12.2026";
 
         private RectTransform _bgLayer;
         private RectTransform _screenLayer;
@@ -30,6 +32,10 @@ namespace Mahjong.Core
         private RectTransform _adsLayer;
         private RectTransform _popupLayer;
         private Button _privacyButton;
+        private Text _googleLabel;
+        private string _googleText;
+        private int _stampTaps;
+        private float _stampTapAt;
         private Image _background;
         private GameObject _currentScreen;
         private AmbientFx _fx;
@@ -104,6 +110,15 @@ namespace Mahjong.Core
             veilImage.color = new Color(0.02f, 0.05f, 0.07f, 0.30f);
             veilImage.raycastTarget = false;
 
+            var crash = gameObject.AddComponent<CrashReporter>();
+            crash.Init();
+            var playGames = gameObject.AddComponent<PlayGamesManager>();
+            playGames.Init();
+            playGames.ProgressMerged += () =>
+            {
+                if (_currentScreen != null &&
+                    _currentScreen.name == "MenuScreen") ShowMenu();
+            };
             _fx = gameObject.AddComponent<AmbientFx>();
             _fx.Init(_fxLayer);
             gameObject.AddComponent<AudioManager>();
@@ -354,6 +369,19 @@ namespace Mahjong.Core
             _privacyButton.gameObject.SetActive(
                 AdsManager.PrivacyOptionsRequired);
 
+            // Small Google sign in pill, top right, clear of the
+            // title stack and the banner strip. Automatic sign in
+            // runs at launch on Android; this is the manual retry
+            // and the signed in status. In the editor it is visible
+            // for layout checks and explains itself on tap.
+            Button google = UiKit.GoogleButton(screen, "GoogleSignIn",
+                GoogleButtonText(), new Vector2(1f, 1f),
+                new Vector2(-292f, -64f), new Vector2(540f, 84f),
+                OnGoogleButton);
+            _googleLabel = google.transform.Find("Label")
+                .GetComponent<Text>();
+            _googleText = _googleLabel.text;
+
             Text footer = UiKit.Label(screen, "Footer",
                 Loc.T("footer"), 30,
                 new Color(1f, 0.97f, 0.90f, 0.65f), TextAnchor.MiddleCenter, false);
@@ -369,6 +397,85 @@ namespace Mahjong.Core
             version.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             version.rectTransform.anchoredPosition = new Vector2(0f, 26f);
             version.rectTransform.sizeDelta = new Vector2(700f, 32f);
+            // Hidden crash delivery test: five taps on the version
+            // stamp. Invisible in normal play.
+            version.raycastTarget = true;
+            var stampButton = version.gameObject.AddComponent<Button>();
+            stampButton.targetGraphic = version;
+            stampButton.onClick.AddListener(OnVersionStampTap);
+            CrashReporter.Instance.SetScreen("menu");
+        }
+
+        private string GoogleButtonText()
+        {
+            PlayGamesManager manager = PlayGamesManager.Instance;
+#if UNITY_EDITOR
+            return Loc.T("google_sign_in");
+#else
+            if (manager == null ||
+                manager.State == PlayGamesManager.AuthState.Unavailable ||
+                manager.State == PlayGamesManager.AuthState.Error)
+                return Loc.T("google_unavailable");
+            if (manager.State == PlayGamesManager.AuthState.SignedIn)
+                return string.IsNullOrEmpty(manager.PlayerName)
+                    ? Loc.T("google_signed_in_plain")
+                    : Loc.F("google_signed_in", manager.PlayerName);
+            if (manager.State == PlayGamesManager.AuthState.SigningIn ||
+                manager.State == PlayGamesManager.AuthState.Checking)
+                return Loc.T("google_signing_in");
+            return Loc.T("google_sign_in");
+#endif
+        }
+
+        private void OnGoogleButton()
+        {
+            AudioManager.Instance.Play("button");
+#if UNITY_EDITOR
+            ShowToast(Loc.T("google_android_only"));
+#else
+            PlayGamesManager manager = PlayGamesManager.Instance;
+            if (manager == null) return;
+            if (manager.State == PlayGamesManager.AuthState.SignedIn)
+            {
+                // No sign out in Play Games v2, account management
+                // lives in the OS settings. Show the status and
+                // sync progress now.
+                manager.RequestSync();
+                ShowToast(string.IsNullOrEmpty(manager.PlayerName)
+                    ? Loc.T("google_status_plain")
+                    : Loc.F("google_status", manager.PlayerName));
+            }
+            else if (manager.State ==
+                     PlayGamesManager.AuthState.Unavailable ||
+                     manager.State == PlayGamesManager.AuthState.Error)
+            {
+                ShowToast(Loc.T("google_unavailable"));
+            }
+            else
+            {
+                manager.SignIn();
+            }
+#endif
+        }
+
+        private void OnVersionStampTap()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (now - _stampTapAt > 3f) _stampTaps = 0;
+            _stampTapAt = now;
+            _stampTaps++;
+            if (_stampTaps < 5) return;
+            _stampTaps = 0;
+            if (CrashReporter.Instance != null &&
+                CrashReporter.Instance.IsActive)
+            {
+                ShowToast(Loc.T("google_test_crash"));
+                CrashReporter.Instance.TestCrash();
+            }
+            else
+            {
+                ShowToast(Loc.T("google_crash_off"));
+            }
         }
 
         private void MakeOrnament(RectTransform parent, float y)
@@ -413,6 +520,7 @@ namespace Mahjong.Core
             ClearPopups();
             RectTransform screen = UiKit.Full(_screenLayer, "MapScreen");
             ReplaceScreen(screen.gameObject);
+            CrashReporter.Instance.SetScreen("map");
             var map = screen.gameObject.AddComponent<LevelMapView>();
             map.Init(this);
         }
@@ -426,6 +534,7 @@ namespace Mahjong.Core
             ClearPopups();
             RectTransform screen = UiKit.Full(_screenLayer, "RecordsScreen");
             ReplaceScreen(screen.gameObject);
+            CrashReporter.Instance.SetScreen("records");
             var records = screen.gameObject.AddComponent<RecordsView>();
             records.Init(this);
         }
@@ -453,12 +562,22 @@ namespace Mahjong.Core
             ClearPopups();
             RectTransform screen = UiKit.Full(_screenLayer, "GameScreen");
             ReplaceScreen(screen.gameObject);
+            CrashReporter.Instance.SetScreen("level", level);
             var game = screen.gameObject.AddComponent<GameScreen>();
             game.Init(this, level);
         }
 
         private void Update()
         {
+            if (_googleLabel != null)
+            {
+                string text = GoogleButtonText();
+                if (text != _googleText)
+                {
+                    _googleText = text;
+                    _googleLabel.text = text;
+                }
+            }
             if (_privacyButton != null)
             {
                 bool show = AdsManager.PrivacyOptionsRequired;

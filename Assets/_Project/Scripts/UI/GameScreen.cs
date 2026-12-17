@@ -4,6 +4,8 @@ using Mahjong.Ads;
 using Mahjong.Audio;
 using Mahjong.Board;
 using Mahjong.Core;
+using Mahjong.Crash;
+using Mahjong.PlayGames;
 using Mahjong.Effects;
 using Mahjong.Levels;
 using UnityEngine;
@@ -542,6 +544,9 @@ namespace Mahjong.UI
             if (_elapsed < par * 1.7f && _hintsUsed <= 3) stars = 2;
             if (_elapsed < par && _hintsUsed <= 1 && _shufflesUsed == 0) stars = 3;
             SaveData.RecordWin(_def.Index, stars, _score, _elapsed, _bestCombo);
+            CrashReporter.Instance.SetScreen("win", _def.Index);
+            if (PlayGamesManager.Instance != null)
+                PlayGamesManager.Instance.RequestSync();
             AudioManager.Instance.Play("win", 1f);
             _app.Fx.Confetti(80);
             StartCoroutine(WinPopupDelayed(stars, timeBonus));

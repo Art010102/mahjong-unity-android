@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Permission audit: these three are the whole list.
+         INTERNET for AdMob, Play Games and Crashlytics.
+         ACCESS_NETWORK_STATE so the ads and games SDKs can check
+         connectivity instead of failing blind.
+         AD_ID for the Google Mobile Ads SDK only, our code never
+         reads the Advertising ID.
+         No notifications, vibration, storage, location, contacts,
+         camera or microphone: the code needs none of them. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Lets the Google Mobile Ads SDK use the Advertising ID.
@@ -14,6 +22,14 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713" />
+        <!-- Play Games Services project ID. Placeholder until the
+             real numeric ID is pasted into PlayGamesConfig.cs,
+             the editor setup syncs it here on project open.
+             While the placeholder stands, the SDK is never
+             initialized and sign in is quietly unavailable. -->
+        <meta-data
+            android:name="com.google.android.gms.games.APP_ID"
+            android:value="000000000000" />
     </application>
 
 </manifest>

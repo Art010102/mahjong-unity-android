@@ -21,6 +21,7 @@ namespace Mahjong.UI
         private static Font _font;
         private static Sprite _rounded;
         private static Sprite _circle;
+        private static Sprite _googleG;
 
         /// <summary>
         /// One dynamic font for all 40 languages. The built-in legacy
@@ -72,6 +73,129 @@ namespace Mahjong.UI
                 if (_circle == null) _circle = MakeShapeSprite(96, 48f);
                 return _circle;
             }
+        }
+
+        /// <summary>
+        /// Google G mark drawn in the four standard brand colors,
+        /// for the white sign in button that follows Google
+        /// branding guidelines: white fill, gray stroke, dark text,
+        /// standard color G, proportions preserved.
+        /// </summary>
+        public static Sprite GoogleG
+        {
+            get
+            {
+                if (_googleG == null) _googleG = MakeGoogleGSprite(128);
+                return _googleG;
+            }
+        }
+
+        private static Sprite MakeGoogleGSprite(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            float half = size * 0.5f;
+            float outer = half * 0.92f;
+            float inner = half * 0.58f;
+            var blue = new Color32(66, 133, 244, 255);
+            var red = new Color32(234, 67, 53, 255);
+            var yellow = new Color32(251, 188, 5, 255);
+            var green = new Color32(52, 168, 83, 255);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + 0.5f - half;
+                    float dy = y + 0.5f - half;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                    if (angle < 0f) angle += 360f;
+                    Color32 color = new Color32(0, 0, 0, 0);
+                    // Horizontal blue bar of the G.
+                    bool bar = dx > -half * 0.05f && dx < outer &&
+                               Mathf.Abs(dy) < half * 0.17f;
+                    // Ring with the opening on the right.
+                    bool ring = dist <= outer && dist >= inner &&
+                                !(angle < 32f || angle > 328f);
+                    if (bar) color = blue;
+                    else if (ring)
+                    {
+                        if (angle >= 32f && angle < 140f) color = red;
+                        else if (angle >= 140f && angle < 235f) color = yellow;
+                        else if (angle >= 235f && angle < 328f) color = green;
+                        else color = blue;
+                    }
+                    pixels[y * size + x] = color;
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size),
+                new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// White Google sign in pill: standard color G on the left,
+        /// dark text, gray stroke, per Google branding guidelines.
+        /// </summary>
+        public static Button GoogleButton(Transform parent, string name,
+            string text, Vector2 anchor, Vector2 position, Vector2 size,
+            Action onClick)
+        {
+            RectTransform rect = Box(parent, name, anchor, position, size);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = Rounded;
+            image.type = Image.Type.Sliced;
+            image.color = Color.white;
+
+            RectTransform stroke = Rect(rect, "Stroke",
+                Vector2.zero, Vector2.one,
+                new Vector2(2f, 2f), new Vector2(-2f, -2f));
+            var strokeImage = stroke.gameObject.AddComponent<Image>();
+            strokeImage.sprite = Rounded;
+            strokeImage.type = Image.Type.Sliced;
+            strokeImage.color = new Color(0.455f, 0.467f, 0.463f, 0.35f);
+            strokeImage.raycastTarget = false;
+            RectTransform fill = Rect(rect, "Fill",
+                Vector2.zero, Vector2.one,
+                new Vector2(4f, 4f), new Vector2(-4f, -4f));
+            var fillImage = fill.gameObject.AddComponent<Image>();
+            fillImage.sprite = Rounded;
+            fillImage.type = Image.Type.Sliced;
+            fillImage.color = Color.white;
+            fillImage.raycastTarget = false;
+
+            float iconSize = size.y * 0.58f;
+            RectTransform iconRect = Box(rect, "GoogleG",
+                new Vector2(0f, 0.5f),
+                new Vector2(iconSize * 0.85f, 0f),
+                new Vector2(iconSize, iconSize));
+            var icon = iconRect.gameObject.AddComponent<Image>();
+            icon.sprite = GoogleG;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+
+            Text label = Label(rect, "Label", text,
+                Mathf.RoundToInt(size.y * 0.36f),
+                new Color(0.122f, 0.122f, 0.122f, 1f));
+            label.rectTransform.offsetMin =
+                new Vector2(iconSize * 1.55f, 0f);
+            label.rectTransform.offsetMax = new Vector2(-16f, 0f);
+            // No text shadow on the white Google button.
+            Shadow shadow = label.gameObject.GetComponent<Shadow>();
+            if (shadow != null) UnityEngine.Object.Destroy(shadow);
+            AddHitArea(rect, 0f, 8f);
+
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            var colors = button.colors;
+            colors.highlightedColor = new Color(0.96f, 0.96f, 0.96f, 1f);
+            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
+            colors.fadeDuration = 0.08f;
+            button.colors = colors;
+            if (onClick != null) button.onClick.AddListener(() => onClick());
+            rect.gameObject.AddComponent<ButtonPop>();
+            return button;
         }
 
         private static Sprite MakeShapeSprite(int size, float radius)
