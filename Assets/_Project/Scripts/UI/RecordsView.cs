@@ -31,6 +31,12 @@ namespace Mahjong.UI
 
             RectTransform header = UiKit.GlassPanel(screen, "Header",
                 new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(980f, 128f), 0.55f);
+            // Stretch to the working width: a fixed 980u panel
+            // overflows the 966u canvas of tall phones.
+            header.anchorMin = new Vector2(0f, 1f);
+            header.anchorMax = new Vector2(1f, 1f);
+            header.offsetMin = new Vector2(22f, -150f);
+            header.offsetMax = new Vector2(-22f, -22f);
             UiKit.IconButton(header, "Back", "icon_back", new Vector2(0f, 0.5f),
                 new Vector2(76f, 0f), 92f, () =>
                 {
@@ -56,6 +62,10 @@ namespace Mahjong.UI
             RectTransform panel = UiKit.GlassPanel(screen, "Summary",
                 new Vector2(0.5f, 1f), new Vector2(0f, -86f - 64f - SummaryHeight * 0.5f - 18f),
                 new Vector2(980f, SummaryHeight), 0.55f);
+            panel.anchorMin = new Vector2(0f, 1f);
+            panel.anchorMax = new Vector2(1f, 1f);
+            panel.offsetMin = new Vector2(22f, -498f);
+            panel.offsetMax = new Vector2(-22f, -168f);
 
             string[] labels =
             {
@@ -79,10 +89,10 @@ namespace Mahjong.UI
             for (int i = 0; i < labels.Length; i++)
             {
                 bool firstRow = i < 3;
-                float x = firstRow ? (i - 1) * 320f : (i - 3.5f) * 320f;
+                float x = firstRow ? (i - 1) * 300f : (i - 3.5f) * 300f;
                 float y = firstRow ? 78f : -78f;
                 RectTransform cell = UiKit.Box(panel, "Stat" + i, new Vector2(0.5f, 0.5f),
-                    new Vector2(x, y), new Vector2(300f, 140f));
+                    new Vector2(x, y), new Vector2(280f, 140f));
                 Text value = UiKit.Label(cell, "Value", values[i], 52, UiKit.Gold);
                 value.rectTransform.offsetMin = new Vector2(0f, 34f);
                 Text label = UiKit.Label(cell, "Label", labels[i], 30,
@@ -96,7 +106,7 @@ namespace Mahjong.UI
         {
             float top = 86f + 64f + SummaryHeight + 36f;
             RectTransform scrollRect = UiKit.Rect(screen, "Scroll",
-                Vector2.zero, Vector2.one, new Vector2(0f, 150f), new Vector2(0f, -top));
+                Vector2.zero, Vector2.one, new Vector2(0f, 182f), new Vector2(0f, -top));
             var scrollImage = scrollRect.gameObject.AddComponent<Image>();
             scrollImage.color = new Color(0f, 0f, 0f, 0.01f);
             var scroll = scrollRect.gameObject.AddComponent<ScrollRect>();
@@ -142,23 +152,31 @@ namespace Mahjong.UI
         /// </summary>
         private void BuildFooter(RectTransform screen)
         {
+            // Two rows: the full User ID on top, buttons below.
+            // The old single row squeezed the German
+            // Datenschutzeinstellungen into a 190u button, where it
+            // could not shrink enough to fit.
             RectTransform panel = UiKit.GlassPanel(screen, "UserIdPanel",
-                new Vector2(0.5f, 0f), new Vector2(0f, 72f),
-                new Vector2(980f, 118f), 0.55f);
+                new Vector2(0.5f, 0f), new Vector2(0f, 91f),
+                new Vector2(980f, 150f), 0.55f);
+            panel.anchorMin = new Vector2(0f, 0f);
+            panel.anchorMax = new Vector2(1f, 0f);
+            panel.offsetMin = new Vector2(22f, 16f);
+            panel.offsetMax = new Vector2(-22f, 166f);
 
             Text idLabel = UiKit.Label(panel, "UserId",
                 Loc.T("user_id") + ": " + SaveData.UserId, 28,
                 new Color(1f, 0.97f, 0.90f, 0.88f),
                 TextAnchor.MiddleLeft, false);
-            idLabel.rectTransform.anchorMin = new Vector2(0f, 0f);
-            idLabel.rectTransform.anchorMax = new Vector2(0.58f, 1f);
-            idLabel.rectTransform.offsetMin = new Vector2(30f, 0f);
-            idLabel.rectTransform.offsetMax = Vector2.zero;
+            idLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+            idLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+            idLabel.rectTransform.offsetMin = new Vector2(30f, -62f);
+            idLabel.rectTransform.offsetMax = new Vector2(-30f, -10f);
 
             Button copy = UiKit.PrimaryButton(panel, "CopyUserId",
-                Loc.T("copy"), new Vector2(1f, 0.5f),
-                new Vector2(-300f, 0f), new Vector2(190f, 76f), null, null,
-                new Color(0.16f, 0.34f, 0.48f, 1f));
+                Loc.T("copy"), new Vector2(0f, 0f),
+                new Vector2(150f, 48f), new Vector2(240f, 76f), null, null,
+                new Color(0.16f, 0.34f, 0.48f, 1f), 16f);
             copy.onClick.AddListener(() =>
             {
                 GUIUtility.systemCopyBuffer = SaveData.UserId;
@@ -168,14 +186,14 @@ namespace Mahjong.UI
             });
 
             Button privacy = UiKit.PrimaryButton(panel, "Privacy",
-                Loc.T("privacy_settings"), new Vector2(1f, 0.5f),
-                new Vector2(-105f, 0f), new Vector2(190f, 76f),
+                Loc.T("privacy_settings"), new Vector2(1f, 0f),
+                new Vector2(-290f, 48f), new Vector2(520f, 76f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
                     if (!AdsManager.Instance.ShowPrivacyOptions())
                         _app.ShowToast(Loc.T("privacy_unavailable"));
-                }, null, new Color(0.16f, 0.30f, 0.34f, 0.92f));
+                }, null, new Color(0.16f, 0.30f, 0.34f, 0.92f), 16f);
             privacy.gameObject.SetActive(AdsManager.PrivacyOptionsRequired);
             _privacyButton = privacy;
         }
@@ -196,12 +214,16 @@ namespace Mahjong.UI
         {
             RectTransform row = UiKit.Box(content, "Columns", new Vector2(0.5f, 1f),
                 new Vector2(0f, -38f), new Vector2(980f, 64f));
+            row.anchorMin = new Vector2(0f, 1f);
+            row.anchorMax = new Vector2(1f, 1f);
+            row.offsetMin = new Vector2(22f, -70f);
+            row.offsetMax = new Vector2(-22f, -6f);
             Color color = new Color(0.96f, 0.76f, 0.32f, 0.95f);
-            ColumnLabel(row, Loc.T("col_level"), -360f, 240f, color, TextAnchor.MiddleLeft);
+            ColumnLabel(row, Loc.T("col_level"), -320f, 250f, color, TextAnchor.MiddleLeft);
             ColumnLabel(row, Loc.T("col_stars"), -150f, 150f, color, TextAnchor.MiddleCenter);
-            ColumnLabel(row, Loc.T("col_score"), 30f, 190f, color, TextAnchor.MiddleRight);
-            ColumnLabel(row, Loc.T("col_time"), 230f, 190f, color, TextAnchor.MiddleRight);
-            ColumnLabel(row, Loc.T("col_combo"), 400f, 140f, color, TextAnchor.MiddleRight);
+            ColumnLabel(row, Loc.T("col_score"), 30f, 170f, color, TextAnchor.MiddleRight);
+            ColumnLabel(row, Loc.T("col_time"), 210f, 170f, color, TextAnchor.MiddleRight);
+            ColumnLabel(row, Loc.T("col_combo"), 370f, 150f, color, TextAnchor.MiddleRight);
         }
 
         private void BuildRow(RectTransform content, int level, bool isUnlocked, float y)
@@ -215,17 +237,21 @@ namespace Mahjong.UI
             RectTransform row = UiKit.GlassPanel(content, "Record" + (level + 1),
                 new Vector2(0.5f, 1f), new Vector2(0f, y),
                 new Vector2(980f, RowHeight - 14f), level % 2 == 0 ? 0.50f : 0.34f);
+            row.anchorMin = new Vector2(0f, 1f);
+            row.anchorMax = new Vector2(1f, 1f);
+            row.offsetMin = new Vector2(22f, y - (RowHeight - 14f) * 0.5f);
+            row.offsetMax = new Vector2(-22f, y + (RowHeight - 14f) * 0.5f);
 
             float alpha = isUnlocked ? 1f : 0.45f;
             LevelDef def = LevelCatalog.Get(level);
-            ColumnLabel(row, (level + 1) + "  ·  " + def.Name, -360f, 300f,
+            ColumnLabel(row, (level + 1) + "  ·  " + def.Name, -320f, 250f,
                 new Color(1f, 0.97f, 0.90f, alpha), TextAnchor.MiddleLeft);
 
             // Three small stars, filled by the record, empty otherwise.
             for (int s = 0; s < 3; s++)
             {
                 RectTransform starRect = UiKit.Box(row, "Star" + s, new Vector2(0.5f, 0.5f),
-                    new Vector2(-190f + s * 44f, 0f), new Vector2(40f, 40f));
+                    new Vector2(-194f + s * 44f, 0f), new Vector2(40f, 40f));
                 var star = starRect.gameObject.AddComponent<Image>();
                 star.sprite = AssetBank.Sprite(s < stars ? "icon_star" : "icon_star_empty");
                 star.preserveAspect = true;
@@ -234,11 +260,11 @@ namespace Mahjong.UI
             }
 
             Color valueColor = new Color(1f, 0.97f, 0.90f, hasRecord ? 0.96f : 0.55f);
-            ColumnLabel(row, hasRecord ? bestScore.ToString() : "-", 30f, 190f,
+            ColumnLabel(row, hasRecord ? bestScore.ToString() : "-", 30f, 170f,
                 valueColor, TextAnchor.MiddleRight);
-            ColumnLabel(row, bestTime > 0f ? FormatTime(bestTime) : "-", 230f, 190f,
+            ColumnLabel(row, bestTime > 0f ? FormatTime(bestTime) : "-", 210f, 170f,
                 valueColor, TextAnchor.MiddleRight);
-            ColumnLabel(row, bestCombo > 0 ? "x" + bestCombo : "-", 400f, 140f,
+            ColumnLabel(row, bestCombo > 0 ? "x" + bestCombo : "-", 370f, 150f,
                 valueColor, TextAnchor.MiddleRight);
         }
 

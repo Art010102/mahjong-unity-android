@@ -109,6 +109,9 @@ namespace Mahjong.Board
             glow.type = Image.Type.Sliced;
             glow.color = new Color(1f, 0.80f, 0.30f, 0f);
             glow.raycastTarget = false;
+            // Inactive until selected or hinted: an alpha zero image
+            // on every tile is still a drawn quad on weak phones.
+            glowRect.gameObject.SetActive(false);
 
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = face;
@@ -151,22 +154,32 @@ namespace Mahjong.Board
             }
             float cols = (maxX - minX) * 0.5f + 1f;
             float rows = (maxY - minY) * 0.5f + 1f;
+            int maxZ = 0;
+            foreach (TileWidget w in _widgets)
+                maxZ = Mathf.Max(maxZ, w.Data.Z);
             float depthX = 0.10f; // in tile widths, per layer
             float depthY = 0.075f;
-            float fitW = areaSize.x / (cols + depthX * 5f + 0.25f);
-            float fitH = areaSize.y / ((rows + depthY * 5f + 0.25f) * 1.3333f);
+            // Extent includes the layer depth shift and the glow
+            // margin, and positions are centred on that extent, so
+            // the whole board, glow included, stays inside the area
+            // above the banner on every screen. Mirrored in
+            // tools/check_screens.py.
+            float fitW = areaSize.x / (cols + depthX * maxZ + 0.14f);
+            float fitH = areaSize.y / ((rows + depthY * maxZ + 0.11f) * 1.3333f);
             _tileW = Mathf.Min(fitW, fitH);
             _tileH = _tileW * 1.3333f;
 
             float boardW = cols * _tileW;
             float boardH = rows * _tileH;
+            float centreX = maxZ * depthX * _tileW * 0.5f;
+            float centreY = maxZ * depthY * _tileH * 0.5f;
             foreach (TileWidget w in _widgets)
             {
                 w.Rect.sizeDelta = new Vector2(_tileW, _tileH);
                 float px = (w.Data.X - minX) * 0.5f * _tileW + _tileW * 0.5f - boardW * 0.5f
-                           + w.Data.Z * _tileW * depthX;
+                           + w.Data.Z * _tileW * depthX - centreX;
                 float py = (w.Data.Y - minY) * 0.5f * _tileH + _tileH * 0.5f - boardH * 0.5f
-                           + w.Data.Z * _tileH * depthY;
+                           + w.Data.Z * _tileH * depthY - centreY;
                 w.Home = new Vector2(px, py);
                 if (!w.Data.Removed && !w.Selected)
                     w.Rect.anchoredPosition = w.Home;
@@ -205,6 +218,7 @@ namespace Mahjong.Board
                 {
                     w.Rect.anchoredPosition = w.Home + new Vector2(0f, _tileH * 0.10f);
                     w.Rect.localScale = Vector3.one * 1.07f;
+                    w.Glow.gameObject.SetActive(true);
                     w.Glow.color = new Color(1f, 0.80f, 0.30f, 0.55f);
                     w.Rect.SetAsLastSibling();
                 }
@@ -213,7 +227,10 @@ namespace Mahjong.Board
                     w.Rect.anchoredPosition = w.Home;
                     w.Rect.localScale = Vector3.one;
                     if (_hintRoutine == null)
+                    {
                         w.Glow.color = new Color(1f, 0.80f, 0.30f, 0f);
+                        w.Glow.gameObject.SetActive(false);
+                    }
                 }
             }
         }
@@ -369,6 +386,8 @@ namespace Mahjong.Board
             TileWidget wa, wb;
             _byData.TryGetValue(a, out wa);
             _byData.TryGetValue(b, out wb);
+            if (wa != null) wa.Glow.gameObject.SetActive(true);
+            if (wb != null) wb.Glow.gameObject.SetActive(true);
             float start = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - start < 2.4f)
             {
@@ -379,8 +398,16 @@ namespace Mahjong.Board
                     wb.Glow.color = new Color(0.45f, 0.95f, 0.75f, pulse);
                 yield return null;
             }
-            if (wa != null && !wa.Selected) wa.Glow.color = new Color(1f, 0.8f, 0.3f, 0f);
-            if (wb != null && !wb.Selected) wb.Glow.color = new Color(1f, 0.8f, 0.3f, 0f);
+            if (wa != null && !wa.Selected)
+            {
+                wa.Glow.color = new Color(1f, 0.8f, 0.3f, 0f);
+                wa.Glow.gameObject.SetActive(false);
+            }
+            if (wb != null && !wb.Selected)
+            {
+                wb.Glow.color = new Color(1f, 0.8f, 0.3f, 0f);
+                wb.Glow.gameObject.SetActive(false);
+            }
             _hintRoutine = null;
         }
 

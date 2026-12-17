@@ -29,6 +29,12 @@ namespace Mahjong.UI
 
             RectTransform header = UiKit.GlassPanel(screen, "Header",
                 new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(980f, 128f), 0.55f);
+            // Stretch to the working width: a fixed 980u panel
+            // overflows the 966u canvas of tall phones.
+            header.anchorMin = new Vector2(0f, 1f);
+            header.anchorMax = new Vector2(1f, 1f);
+            header.offsetMin = new Vector2(22f, -150f);
+            header.offsetMax = new Vector2(-22f, -22f);
             UiKit.IconButton(header, "Back", "icon_back", new Vector2(0f, 0.5f),
                 new Vector2(76f, 0f), 92f, () =>
                 {
@@ -65,19 +71,19 @@ namespace Mahjong.UI
             {
                 Loc.LanguageInfo info = Loc.Languages[i];
                 int row = i / 2;
-                float x = i % 2 == 0 ? -252f : 252f;
+                float x = i % 2 == 0 ? -245f : 245f;
                 float y = -40f - RowHeight * (row + 0.5f);
                 bool current = info.Code == Loc.Current;
                 Button button = UiKit.PrimaryButton(content, "Lang_" + info.Code,
                     info.NativeName, new Vector2(0.5f, 1f), new Vector2(x, y),
-                    new Vector2(476f, 100f), () =>
+                    new Vector2(460f, 100f), () =>
                     {
                         AudioManager.Instance.Play("button");
                         Loc.SetLanguage(info.Code);
                         _app.ShowMenu();
                     }, null, current
                         ? UiKit.GoldDeep
-                        : new Color(0.16f, 0.34f, 0.48f, 0.92f));
+                        : new Color(0.16f, 0.34f, 0.48f, 0.92f), 8f);
                 if (current)
                 {
                     Text label = button.GetComponentInChildren<Text>();

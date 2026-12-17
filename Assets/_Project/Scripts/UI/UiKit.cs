@@ -130,6 +130,21 @@ namespace Mahjong.UI
             return rect;
         }
 
+        /// <summary>
+        /// Invisible touch padding around a control. The visual size
+        /// stays as designed, the finger target grows. Clicks on the
+        /// padding bubble up to the button on the parent rect.
+        /// </summary>
+        public static void AddHitArea(RectTransform rect, float padX, float padY)
+        {
+            if (padX <= 0f && padY <= 0f) return;
+            RectTransform hit = Rect(rect, "HitArea", Vector2.zero, Vector2.one,
+                new Vector2(-padX, -padY), new Vector2(padX, padY));
+            var image = hit.gameObject.AddComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, 0f);
+            image.raycastTarget = true;
+        }
+
         public static Image MakeImage(Transform parent, string name, Sprite sprite, Color color)
         {
             RectTransform rect = Full(parent, name);
@@ -179,8 +194,12 @@ namespace Mahjong.UI
             label.resizeTextMaxSize = fontSize;
             label.resizeTextMinSize = Mathf.Max(16, Mathf.RoundToInt(fontSize * 0.52f));
             label.raycastTarget = false;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            label.verticalOverflow = VerticalWrapMode.Overflow;
+            // Wrap, not Overflow: best fit only shrinks text that is
+            // allowed to wrap, and long German or Finnish strings
+            // must shrink or wrap inside their box, never spill
+            // over the glass or off the screen.
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
             var shadow = rect.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.45f);
             shadow.effectDistance = new Vector2(2f, -3f);
@@ -190,7 +209,7 @@ namespace Mahjong.UI
         /// <summary>Big glossy call to action button with optional icon.</summary>
         public static Button PrimaryButton(Transform parent, string name, string text,
             Vector2 anchor, Vector2 position, Vector2 size, Action onClick,
-            string iconName = null, Color? tint = null)
+            string iconName = null, Color? tint = null, float hitPadY = 5f)
         {
             RectTransform rect = Box(parent, name, anchor, position, size);
             var image = rect.gameObject.AddComponent<Image>();
@@ -217,21 +236,26 @@ namespace Mahjong.UI
             shineImage.color = new Color(1f, 1f, 1f, 0.16f);
             shineImage.raycastTarget = false;
 
-            float textShift = 0f;
+            float textLeft = 14f;
             if (!string.IsNullOrEmpty(iconName))
             {
-                float iconSize = size.y * 0.62f;
+                float iconSize = size.y * 0.56f;
                 RectTransform iconRect = Box(rect, "Icon", new Vector2(0f, 0.5f),
-                    new Vector2(iconSize * 0.85f, 0f), new Vector2(iconSize, iconSize));
+                    new Vector2(iconSize * 0.75f, 0f), new Vector2(iconSize, iconSize));
                 var icon = iconRect.gameObject.AddComponent<Image>();
                 icon.sprite = AssetBank.Sprite(iconName);
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
-                textShift = iconSize * 0.45f;
+                // Text box starts right of the icon, so even the
+                // longest string, shrunk by best fit, never runs
+                // over the icon.
+                textLeft = iconSize * 1.45f;
             }
 
             Text label = Label(rect, "Label", text, Mathf.RoundToInt(size.y * 0.40f), Cream);
-            label.rectTransform.offsetMin = new Vector2(textShift, 0f);
+            label.rectTransform.offsetMin = new Vector2(textLeft, 0f);
+            label.rectTransform.offsetMax = new Vector2(-14f, 0f);
+            AddHitArea(rect, 0f, hitPadY);
 
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
@@ -262,6 +286,9 @@ namespace Mahjong.UI
             icon.sprite = AssetBank.Sprite(iconName);
             icon.preserveAspect = true;
             icon.raycastTarget = false;
+
+            float hitPad = Mathf.Max(0f, (132f - size) * 0.5f);
+            AddHitArea(rect, hitPad, hitPad);
 
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
@@ -364,11 +391,54 @@ namespace Mahjong.UI
             min.y = (min.y + _lastReserved) / Screen.height;
             max.x /= Screen.width;
             max.y /= Screen.height;
+            min.x = Mathf.Clamp01(min.x);
+            min.y = Mathf.Clamp01(min.y);
+            max.x = Mathf.Clamp01(max.x);
+            max.y = Mathf.Clamp01(max.y);
+            if (min.x > max.x) min.x = max.x;
             if (min.y > max.y) min.y = max.y;
             _rect.anchorMin = min;
             _rect.anchorMax = max;
             _rect.offsetMin = Vector2.zero;
             _rect.offsetMax = Vector2.zero;
+        }
+    }
+
+    /// <summary>
+    /// CanvasScaler match by aspect. Portrait keeps the designed
+    /// 0.5 match. Wider screens move toward matching height, so the
+    /// canvas never gets shorter than the 1920 reference and menu,
+    /// popups and board always fit above the banner, even when a
+    /// tablet or foldable ignores the portrait lock. Mirrored in
+    /// tools/check_screens.py.
+    /// </summary>
+    public sealed class ResponsiveScaler : MonoBehaviour
+    {
+        private CanvasScaler _scaler;
+        private Vector2Int _lastScreen;
+
+        private void Awake()
+        {
+            _scaler = GetComponent<CanvasScaler>();
+            Apply();
+        }
+
+        private void Update()
+        {
+            if (Screen.width != _lastScreen.x || Screen.height != _lastScreen.y)
+                Apply();
+        }
+
+        private void Apply()
+        {
+            _lastScreen = new Vector2Int(Screen.width, Screen.height);
+            if (_scaler == null || Screen.height <= 0) return;
+            float aspect = Screen.width / (float)Screen.height;
+            float match;
+            if (aspect <= 0.75f) match = 0.5f;
+            else if (aspect >= 1.3f) match = 1f;
+            else match = 0.5f + 0.5f * (aspect - 0.75f) / 0.55f;
+            _scaler.matchWidthOrHeight = match;
         }
     }
 }

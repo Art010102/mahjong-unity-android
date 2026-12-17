@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Mahjong.Ads;
 using Mahjong.Audio;
 using Mahjong.Board;
 using Mahjong.Core;
@@ -44,6 +45,7 @@ namespace Mahjong.UI
         private bool _busy;
         private bool _paused;
         private bool _finished;
+        private int _lastShownSecond = -1;
         private Rng _rng;
 
         private const int HintLimit = 5;
@@ -62,7 +64,7 @@ namespace Mahjong.UI
 
             _boardRect = UiKit.Rect(screen, "BoardArea",
                 Vector2.zero, Vector2.one,
-                new Vector2(18f, 176f), new Vector2(-18f, -196f));
+                new Vector2(18f, 168f), new Vector2(-18f, -184f));
             var boardGo = new GameObject("BoardView", typeof(RectTransform));
             boardGo.transform.SetParent(screen, false);
             var boardRectFull = (RectTransform)boardGo.transform;
@@ -97,22 +99,23 @@ namespace Mahjong.UI
             Text title = UiKit.Label(hud, "Title",
                 Loc.T("level_word") + " " + (_def.Index + 1) + "  ·  " + _def.Name, 42, UiKit.Cream,
                 TextAnchor.MiddleLeft);
+            // Stretch between the back button and the chips, so a
+            // long chapter name shrinks inside its own box and
+            // never runs under the score chip on narrow canvases.
             title.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-            title.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-            title.rectTransform.pivot = new Vector2(0f, 0.5f);
-            title.rectTransform.anchoredPosition = new Vector2(140f, 26f);
-            title.rectTransform.sizeDelta = new Vector2(560f, 56f);
+            title.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            title.rectTransform.offsetMin = new Vector2(140f, -2f);
+            title.rectTransform.offsetMax = new Vector2(-355f, 54f);
 
             _leftLabel = UiKit.Label(hud, "Left", "", 32,
                 new Color(1f, 0.97f, 0.90f, 0.80f), TextAnchor.MiddleLeft, false);
             _leftLabel.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-            _leftLabel.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-            _leftLabel.rectTransform.pivot = new Vector2(0f, 0.5f);
-            _leftLabel.rectTransform.anchoredPosition = new Vector2(142f, -32f);
-            _leftLabel.rectTransform.sizeDelta = new Vector2(420f, 44f);
+            _leftLabel.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            _leftLabel.rectTransform.offsetMin = new Vector2(142f, -54f);
+            _leftLabel.rectTransform.offsetMax = new Vector2(-355f, -10f);
 
-            _scoreLabel = MakeChip(hud, "Score", new Vector2(-330f, 26f), "0");
-            _timeLabel = MakeChip(hud, "Time", new Vector2(-330f, -34f), "0:00");
+            _scoreLabel = MakeChip(hud, "Score", new Vector2(-250f, 26f), "0");
+            _timeLabel = MakeChip(hud, "Time", new Vector2(-250f, -34f), "0:00");
 
             UiKit.IconButton(hud, "Pause", "icon_pause", new Vector2(1f, 0.5f),
                 new Vector2(-70f, 0f), 88f, () =>
@@ -131,7 +134,7 @@ namespace Mahjong.UI
         private Text MakeChip(RectTransform parent, string name, Vector2 position, string value)
         {
             RectTransform chip = UiKit.Box(parent, name, new Vector2(1f, 0.5f),
-                position, new Vector2(210f, 54f));
+                position, new Vector2(180f, 54f));
             var image = chip.gameObject.AddComponent<Image>();
             image.sprite = UiKit.Rounded;
             image.type = Image.Type.Sliced;
@@ -207,7 +210,12 @@ namespace Mahjong.UI
 
             if (_paused || _finished || _busy) return;
             _elapsed += Time.deltaTime;
-            _timeLabel.text = FormatTime(_elapsed);
+            int shownSecond = Mathf.FloorToInt(_elapsed);
+            if (shownSecond != _lastShownSecond)
+            {
+                _lastShownSecond = shownSecond;
+                _timeLabel.text = FormatTime(_elapsed);
+            }
             if (_combo > 0)
             {
                 _comboTimer -= Time.deltaTime;
@@ -412,6 +420,11 @@ namespace Mahjong.UI
         private RectTransform MakePopup(string name, Vector2 size)
         {
             _paused = true;
+            // The native banner draws above the canvas; suppress it
+            // so popup taps can never land on the ad. The reserved
+            // strip stays, so nothing jumps.
+            if (AdsManager.Instance != null)
+                AdsManager.Instance.SetBannerSuppressed(true);
             RectTransform dim = UiKit.Full(_app.PopupLayer, name + "Dim");
             var dimImage = dim.gameObject.AddComponent<Image>();
             dimImage.color = new Color(0.01f, 0.03f, 0.05f, 0f);
@@ -433,7 +446,7 @@ namespace Mahjong.UI
 
         private void ClosePopup()
         {
-            _app.ClearPopups();
+            _app.ClearPopups(); // also unsuppresses the banner
             _paused = false;
         }
 
@@ -594,14 +607,14 @@ namespace Mahjong.UI
                     else _app.ShowMap();
                 }, "icon_play", UiKit.Jade);
             UiKit.PrimaryButton(panel, "Replay", Loc.T("replay"),
-                new Vector2(0.5f, 0.5f), new Vector2(-155f, -355f), new Vector2(290f, 108f),
+                new Vector2(0.5f, 0.5f), new Vector2(-180f, -355f), new Vector2(340f, 108f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
                     _app.StartLevel(_def.Index);
                 }, "icon_restart", new Color(0.16f, 0.34f, 0.48f, 1f));
             UiKit.PrimaryButton(panel, "Map", Loc.T("levels_word"),
-                new Vector2(0.5f, 0.5f), new Vector2(155f, -355f), new Vector2(290f, 108f),
+                new Vector2(0.5f, 0.5f), new Vector2(180f, -355f), new Vector2(340f, 108f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");

@@ -9,7 +9,10 @@ namespace Mahjong.Effects
     /// <summary>
     /// Lightweight UI particle layer: falling sakura petals in menus,
     /// spark bursts on matches, confetti rain on victory. All sprites
-    /// are pooled Images, cheap enough for any Android phone.
+    /// are pooled Images. An adaptive quality tier watches frame
+    /// time: on a weak phone petals spawn slower, fewer stay alive
+    /// and bursts shrink, so beauty degrades gracefully instead of
+    /// dragging the frame rate down.
     /// </summary>
     public sealed class AmbientFx : MonoBehaviour
     {
@@ -32,7 +35,15 @@ namespace Mahjong.Effects
         private RectTransform _layer;
         private float _petalTimer;
         private bool _petalsOn;
+        private bool _paused;
+        private int _quality; // 0 full, 1 reduced, 2 minimal
+        private float _frameEma = 1f / 60f;
+        private float _qualityTimer;
         private readonly Rng _rng = new Rng(1234567u);
+
+        private static readonly float[] PetalInterval = { 0.35f, 0.7f, 1.2f };
+        private static readonly int[] MaxPetals = { 36, 22, 12 };
+        private static readonly float[] BurstScale = { 1f, 0.65f, 0.4f };
 
         public void Init(RectTransform layer)
         {
@@ -54,6 +65,16 @@ namespace Mahjong.Effects
             _petalsOn = on;
         }
 
+        private void OnApplicationPause(bool paused)
+        {
+            _paused = paused;
+        }
+
+        private int ScaledCount(int count)
+        {
+            return Mathf.Max(4, Mathf.RoundToInt(count * BurstScale[_quality]));
+        }
+
         private Particle Take()
         {
             for (int i = 0; i < _particles.Count; i++)
@@ -68,6 +89,10 @@ namespace Mahjong.Effects
 
         private void SpawnPetal(bool anywhere)
         {
+            int alive = 0;
+            for (int i = 0; i < _particles.Count; i++)
+                if (_particles[i].Active && _particles[i].Petal) alive++;
+            if (alive >= MaxPetals[_quality]) return;
             Particle p = Take();
             if (p == null) return;
             Vector2 size = LayerSize;
@@ -94,6 +119,7 @@ namespace Mahjong.Effects
         public void Burst(Vector2 position, int count = 16, Color? tint = null)
         {
             Color color = tint.HasValue ? tint.Value : UiKit.Gold;
+            count = ScaledCount(count);
             for (int i = 0; i < count; i++)
             {
                 Particle p = Take();
@@ -127,6 +153,7 @@ namespace Mahjong.Effects
                 new Color(0.75f, 0.55f, 0.95f)
             };
             Vector2 size = LayerSize;
+            count = ScaledCount(count);
             for (int i = 0; i < count; i++)
             {
                 Particle p = Take();
@@ -153,14 +180,30 @@ namespace Mahjong.Effects
 
         private void Update()
         {
-            if (_layer == null) return;
+            if (_layer == null || _paused) return;
             float dt = Time.deltaTime;
+
+            // Adaptive quality from smoothed frame time, reviewed
+            // every two seconds with hysteresis so it cannot flap.
+            if (Time.unscaledDeltaTime > 0f)
+                _frameEma = Mathf.Lerp(_frameEma,
+                    Mathf.Min(Time.unscaledDeltaTime, 0.1f), 0.05f);
+            _qualityTimer += dt;
+            if (_qualityTimer > 2f)
+            {
+                _qualityTimer = 0f;
+                float fps = 1f / Mathf.Max(_frameEma, 0.001f);
+                if (fps < 28f) _quality = 2;
+                else if (fps < 45f) _quality = Mathf.Max(_quality, 1);
+                else if (fps > 55f && _quality > 0) _quality--;
+            }
+
             if (_petalsOn)
             {
                 _petalTimer -= dt;
                 if (_petalTimer <= 0f)
                 {
-                    _petalTimer = 0.35f;
+                    _petalTimer = PetalInterval[_quality];
                     SpawnPetal(false);
                 }
             }

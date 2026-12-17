@@ -20,6 +20,16 @@ namespace Mahjong.Ads
     /// never covers tiles or buttons. The loading screen hides the
     /// banner and the reservation with it.
     ///
+    /// Overlap is impossible by construction, not by estimate: the
+    /// Java side keeps the native AdView invisible until this class
+    /// confirms, through confirmReserve, that the reserved strip is
+    /// at least the real AdSize height. The estimate below only
+    /// sizes the placeholder before the real height is known.
+    /// While a popup is open the native banner is suppressed (but
+    /// the reservation stays, so nothing jumps), because a native
+    /// view always draws above the Unity canvas and would otherwise
+    /// take taps meant for the popup dim.
+    ///
     /// Advertising ID note: this code never reads, stores or sends
     /// the Advertising ID. The Google Mobile Ads SDK uses it inside
     /// itself under the AD_ID permission. The anonymous User ID in
@@ -49,6 +59,7 @@ namespace Mahjong.Ads
         private Text _promo;
         private Text _testLabel;
         private bool _visible;
+        private bool _suppressed;
         private bool _nativeLoaded;
         private bool _privacyRequired;
         private float _bannerHeightPixels;
@@ -57,6 +68,12 @@ namespace Mahjong.Ads
         private int _promoIndex;
         private string _language;
         private Vector2Int _lastScreen;
+        private Rect _lastSafeArea;
+        private float _refreshDueAt = -1f;
+        private int _confirmedHeightPx;
+        private int _confirmedGeneration = -1;
+        private int _awaitGeneration = -1;
+        private float _awaitUntil;
         private bool _bridgeStarted;
 
         private static readonly string[] PromoKeys =
@@ -68,6 +85,7 @@ namespace Mahjong.Ads
             _layer = layer;
             _bannerHeightPixels = EstimateBannerHeightPixels();
             _lastScreen = new Vector2Int(Screen.width, Screen.height);
+            _lastSafeArea = Screen.safeArea;
             BuildPlaceholder();
             RefreshTexts();
             ApplyPlaceholderLayout();
@@ -77,10 +95,49 @@ namespace Mahjong.Ads
         public void SetBannerVisible(bool visible)
         {
             _visible = visible;
-            if (_placeholder != null)
-                _placeholder.gameObject.SetActive(visible && !_nativeLoaded);
+            _suppressed = false;
+            RefreshPlaceholderActive();
             if (visible) StartBridgeIfNeeded();
             CallBridgeSetVisible(visible);
+            CallBridgeSetSuppressed(false);
+        }
+
+        /// <summary>
+        /// Hides the native banner while a popup is open, keeping
+        /// the reserved strip so the layout does not jump.
+        /// </summary>
+        public void SetBannerSuppressed(bool suppressed)
+        {
+            if (_suppressed == suppressed) return;
+            _suppressed = suppressed;
+            RefreshPlaceholderActive();
+            CallBridgeSetSuppressed(suppressed);
+        }
+
+        private void RefreshPlaceholderActive()
+        {
+            if (_placeholder != null)
+                _placeholder.gameObject.SetActive(
+                    _visible && !_nativeLoaded && !_suppressed);
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!_bridgeStarted) return;
+            try
+            {
+                using (var bridge = new AndroidJavaClass(
+                    "com.artemiev.mahjong.ads.MahjongAds"))
+                {
+                    bridge.CallStatic(paused ? "pauseBanner" : "resumeBanner");
+                }
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogWarning("Mahjong ads: pause/resume failed: " + error.Message);
+            }
+#endif
         }
 
         /// <summary>
@@ -127,11 +184,37 @@ namespace Mahjong.Ads
 
             bool screenChanged = Screen.width != _lastScreen.x ||
                                  Screen.height != _lastScreen.y;
-            if (screenChanged)
+            bool safeChanged = Screen.safeArea != _lastSafeArea;
+            if (screenChanged || safeChanged)
             {
                 _lastScreen = new Vector2Int(Screen.width, Screen.height);
-                _bannerHeightPixels = EstimateBannerHeightPixels();
+                _lastSafeArea = Screen.safeArea;
+                if (screenChanged)
+                    _bannerHeightPixels = EstimateBannerHeightPixels();
+                _confirmedHeightPx = 0;
+                // Rotation settles over a few frames and the safe
+                // area can lag the size. Recreate the native banner
+                // once, with the final insets, instead of thrashing
+                // AdView creation on every intermediate value. The
+                // placeholder follows the safe area every frame.
+                _refreshDueAt = Time.realtimeSinceStartup + 0.35f;
+                // The old native banner has the old size and
+                // margins. Hide it until the recreated banner is
+                // reserved and confirmed; the poll restores the
+                // popup suppression state after confirmation.
+                CallBridgeSetSuppressed(true);
+            }
+            if (_refreshDueAt > 0f &&
+                Time.realtimeSinceStartup >= _refreshDueAt)
+            {
+                _refreshDueAt = -1f;
                 CallBridgeRefresh();
+                // Wait for the recreated banner (new generation)
+                // before confirming or unsuppressing, so the old
+                // banner with stale margins cannot flash back. The
+                // timeout covers refresh before ads initialize.
+                _awaitGeneration = _confirmedGeneration;
+                _awaitUntil = Time.realtimeSinceStartup + 2f;
             }
 
             _pollTimer += Time.unscaledDeltaTime;
@@ -195,32 +278,93 @@ namespace Mahjong.Ads
 
         private void ApplyPlaceholderLayout()
         {
-            if (_placeholder == null || Screen.height <= 0) return;
-            float safeBottom = Screen.safeArea.yMin / Screen.height;
-            float height = _bannerHeightPixels / Screen.height;
-            _placeholder.anchorMin = new Vector2(0f, safeBottom);
-            _placeholder.anchorMax = new Vector2(1f, safeBottom + height);
-            _placeholder.offsetMin = Vector2.zero;
-            _placeholder.offsetMax = Vector2.zero;
+            if (_placeholder == null || Screen.width <= 0 || Screen.height <= 0)
+                return;
+            Rect safe = Screen.safeArea;
+            var anchorMin = new Vector2(safe.xMin / Screen.width,
+                safe.yMin / Screen.height);
+            var anchorMax = new Vector2(safe.xMax / Screen.width,
+                (safe.yMin + _bannerHeightPixels) / Screen.height);
+            if (_placeholder.anchorMin != anchorMin ||
+                _placeholder.anchorMax != anchorMax)
+            {
+                _placeholder.anchorMin = anchorMin;
+                _placeholder.anchorMax = anchorMax;
+                _placeholder.offsetMin = Vector2.zero;
+                _placeholder.offsetMax = Vector2.zero;
+            }
+
+            // Placeholder text sized in dp, so it stays readable in
+            // landscape and on tablets where canvas units shrink.
+            if (_layer != null && _promo != null)
+            {
+                float unitsPerDp = Density() * _layer.rect.width / Screen.width;
+                float stripUnits = _bannerHeightPixels / Screen.height *
+                                   _layer.rect.height;
+                int promoSize = Mathf.RoundToInt(Mathf.Clamp(
+                    15f * unitsPerDp, 24f, Mathf.Max(24f, stripUnits * 0.44f)));
+                int sideSize = Mathf.RoundToInt(Mathf.Clamp(
+                    10f * unitsPerDp, 18f, Mathf.Max(18f, stripUnits * 0.32f)));
+                if (_promo.fontSize != promoSize)
+                {
+                    _promo.fontSize = promoSize;
+                    _promo.resizeTextMaxSize = promoSize;
+                    _promo.resizeTextMinSize =
+                        Mathf.Max(16, Mathf.RoundToInt(promoSize * 0.52f));
+                }
+                if (_adLabel.fontSize != sideSize)
+                {
+                    _adLabel.fontSize = sideSize;
+                    _adLabel.resizeTextMaxSize = sideSize;
+                    _testLabel.fontSize = sideSize;
+                    _testLabel.resizeTextMaxSize = sideSize;
+                }
+            }
         }
 
         private static float Density()
         {
+#if UNITY_EDITOR
+            // Simulate a typical phone so the Play view strip matches
+            // the device instead of the desktop monitor dpi.
+            return 2.625f;
+#else
             return Screen.dpi > 0f ? Screen.dpi / 160f : 2.625f;
+#endif
         }
 
         private static float EstimateBannerHeightPixels()
         {
-            // Large anchored adaptive banners are 50 to 150 dp tall.
-            // 64 dp portrait and 50 dp landscape is a close estimate
-            // until the Android bridge reports the exact AdSize.
-            float heightDp = Screen.height >= Screen.width ? 64f : 50f;
+            // Large anchored adaptive banners grow with width, up to
+            // 150 dp. This estimate only sizes the placeholder; the
+            // native banner cannot appear until the real height is
+            // reserved and confirmed, so an underestimate can never
+            // cover content. Mirrored in tools/check_screens.py.
+            float safeWidthDp = Screen.safeArea.width / Density();
+            float heightDp;
+            if (Screen.height >= Screen.width)
+                heightDp = safeWidthDp <= 500f ? 64f
+                    : Mathf.Min(120f, 64f + (safeWidthDp - 500f) * 0.15f);
+            else
+                heightDp = safeWidthDp <= 700f ? 50f
+                    : Mathf.Min(80f, 50f + (safeWidthDp - 700f) * 0.06f);
             return heightDp * Density();
         }
 
         private int WidthDp()
         {
-            return Mathf.Max(320, Mathf.RoundToInt(Screen.width / Density()));
+            return Mathf.Max(320,
+                Mathf.RoundToInt(Screen.safeArea.width / Density()));
+        }
+
+        private int LeftInsetPixels()
+        {
+            return Mathf.RoundToInt(Screen.safeArea.xMin);
+        }
+
+        private int RightInsetPixels()
+        {
+            return Mathf.RoundToInt(Screen.width - Screen.safeArea.xMax);
         }
 
         private int BottomInsetPixels()
@@ -243,7 +387,9 @@ namespace Mahjong.Ads
                 {
                     if (activity == null) return;
                     bridge.CallStatic("initialize", activity,
-                        AdsConfig.BannerAdUnitId, WidthDp(), BottomInsetPixels());
+                        AdsConfig.BannerAdUnitId, WidthDp(),
+                        LeftInsetPixels(), RightInsetPixels(),
+                        BottomInsetPixels());
                     bridge.CallStatic("setBannerVisible", _visible);
                 }
             }
@@ -273,6 +419,25 @@ namespace Mahjong.Ads
 #endif
         }
 
+        private void CallBridgeSetSuppressed(bool suppressed)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!_bridgeStarted) return;
+            try
+            {
+                using (var bridge = new AndroidJavaClass(
+                    "com.artemiev.mahjong.ads.MahjongAds"))
+                {
+                    bridge.CallStatic("setBannerSuppressed", suppressed);
+                }
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogWarning("Mahjong ads: set suppressed failed: " + error.Message);
+            }
+#endif
+        }
+
         private void CallBridgeRefresh()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -285,7 +450,8 @@ namespace Mahjong.Ads
                 {
                     if (activity == null) return;
                     bridge.CallStatic("refreshBanner", activity,
-                        WidthDp(), BottomInsetPixels());
+                        WidthDp(), LeftInsetPixels(), RightInsetPixels(),
+                        BottomInsetPixels());
                 }
             }
             catch (System.Exception error)
@@ -308,10 +474,33 @@ namespace Mahjong.Ads
                     _privacyRequired =
                         bridge.CallStatic<bool>("isPrivacyOptionsRequired");
                     int heightPx = bridge.CallStatic<int>("getBannerHeightPx");
-                    if (heightPx > 0) _bannerHeightPixels = heightPx;
+                    int generation =
+                        bridge.CallStatic<int>("getBannerGeneration");
+                    bool awaitingRecreate = _awaitGeneration >= 0 &&
+                        generation == _awaitGeneration &&
+                        Time.realtimeSinceStartup < _awaitUntil;
+                    if (!awaitingRecreate) _awaitGeneration = -1;
+                    if (heightPx > 0 && _refreshDueAt < 0f &&
+                        !awaitingRecreate)
+                    {
+                        // Reserve first, confirm second: only after
+                        // SafeAreaFitter can lift content above the
+                        // real height may the native banner appear.
+                        // Generation tells a recreated banner from
+                        // the previous one, so confirmation repeats
+                        // after rotation or late consent init.
+                        _bannerHeightPixels = heightPx;
+                        if (_confirmedHeightPx != heightPx ||
+                            _confirmedGeneration != generation)
+                        {
+                            _confirmedHeightPx = heightPx;
+                            _confirmedGeneration = generation;
+                            bridge.CallStatic("confirmReserve", heightPx);
+                            bridge.CallStatic("setBannerSuppressed", _suppressed);
+                        }
+                    }
                 }
-                if (_placeholder != null)
-                    _placeholder.gameObject.SetActive(_visible && !_nativeLoaded);
+                RefreshPlaceholderActive();
             }
             catch (System.Exception error)
             {

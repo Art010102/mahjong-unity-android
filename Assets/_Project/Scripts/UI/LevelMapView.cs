@@ -33,6 +33,12 @@ namespace Mahjong.UI
             // Header.
             RectTransform header = UiKit.GlassPanel(screen, "Header",
                 new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(980f, 128f), 0.55f);
+            // Stretch to the working width: a fixed 980u panel
+            // overflows the 966u canvas of tall phones.
+            header.anchorMin = new Vector2(0f, 1f);
+            header.anchorMax = new Vector2(1f, 1f);
+            header.offsetMin = new Vector2(22f, -150f);
+            header.offsetMax = new Vector2(-22f, -22f);
             UiKit.IconButton(header, "Back", "icon_back", new Vector2(0f, 0.5f),
                 new Vector2(76f, 0f), 92f, () =>
                 {
@@ -185,6 +191,7 @@ namespace Mahjong.UI
             name.rectTransform.anchoredPosition = new Vector2(0f, -58f);
             name.rectTransform.sizeDelta = new Vector2(300f, 40f);
 
+            UiKit.AddHitArea(node, 11f, 11f);
             var button = node.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.interactable = isUnlocked;

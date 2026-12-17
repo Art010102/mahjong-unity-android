@@ -39,3 +39,9 @@ Desktop.ini
 # Crash reports
 sysinfo.txt
 crashlytics-build.properties
+
+# Generated release art decoded from base64 sources
+Assets/_Project/Generated/
+
+# Store graphics binaries restored from base64 twins
+store-listing/graphics/*.png

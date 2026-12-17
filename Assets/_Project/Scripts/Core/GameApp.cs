@@ -22,7 +22,7 @@ namespace Mahjong.Core
 
         // Visible build stamp in the main menu, so it is obvious
         // at a glance which update actually reached this copy.
-        public const string BuildStamp = "Version 1.3 · 17.12.2026";
+        public const string BuildStamp = "Version 1.4 · 18.12.2026";
 
         private RectTransform _bgLayer;
         private RectTransform _screenLayer;
@@ -47,8 +47,11 @@ namespace Mahjong.Core
         private void Awake()
         {
             Instance = this;
-            Application.targetFrameRate = 120;
-            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            // 60 fps is smooth for this game and far kinder to weak
+            // phones and batteries than chasing 120.
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
 
             if (Camera.main == null)
             {
@@ -69,6 +72,7 @@ namespace Mahjong.Core
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.matchWidthOrHeight = 0.5f;
+            canvasGo.AddComponent<ResponsiveScaler>();
             canvasGo.AddComponent<GraphicRaycaster>();
 
             if (FindFirstObjectByType<EventSystem>() == null)
@@ -150,7 +154,7 @@ namespace Mahjong.Core
             title.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             title.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             title.rectTransform.anchoredPosition = new Vector2(0f, 260f);
-            title.rectTransform.sizeDelta = new Vector2(900f, 140f);
+            title.rectTransform.sizeDelta = new Vector2(880f, 140f);
             title.fontStyle = FontStyle.Bold;
 
             Text subtitle = UiKit.Label(screen, "Subtitle", Loc.T("subtitle"), 44, UiKit.Gold);
@@ -179,7 +183,7 @@ namespace Mahjong.Core
             stage.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             stage.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             stage.rectTransform.anchoredPosition = new Vector2(0f, -135f);
-            stage.rectTransform.sizeDelta = new Vector2(900f, 55f);
+            stage.rectTransform.sizeDelta = new Vector2(880f, 55f);
 
             string[] tips =
             {
@@ -190,7 +194,7 @@ namespace Mahjong.Core
             tip.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             tip.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             tip.rectTransform.anchoredPosition = new Vector2(0f, -330f);
-            tip.rectTransform.sizeDelta = new Vector2(860f, 120f);
+            tip.rectTransform.sizeDelta = new Vector2(840f, 120f);
 
             string[] stages =
             {
@@ -233,6 +237,7 @@ namespace Mahjong.Core
             SetBackground("bg_menu", 0.22f);
             _fx.SetPetals(true);
             ClearPopups();
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
             AdsManager.Instance.SetBannerVisible(true);
 
             RectTransform screen = UiKit.Full(_screenLayer, "MenuScreen");
@@ -241,15 +246,23 @@ namespace Mahjong.Core
             group.alpha = 0f;
             StartCoroutine(Tween.Run(0.55f, Tween.EaseOutCubic, t => group.alpha = t));
 
+            // Short working areas (16:9 phones, tablets, landscape
+            // fallback) compress the menu stack vertically so the
+            // last button never reaches the privacy button or the
+            // banner strip. Mirrored in tools/check_screens.py.
+            float workH = _screenLayer.rect.height;
+            float k = workH > 100f
+                ? Mathf.Clamp(workH / 1750f, 0.82f, 1f) : 1f;
+
             // Ornament lines around the title.
-            MakeOrnament(screen, 430f);
+            MakeOrnament(screen, 430f * k);
             Text title = UiKit.Label(screen, "Title", "MAHJONG", 132, UiKit.Cream);
-            PlaceCenter(title.rectTransform, new Vector2(0f, 335f), new Vector2(980f, 170f));
+            PlaceCenter(title.rectTransform, new Vector2(0f, 335f * k), new Vector2(920f, 170f));
             title.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.55f);
 
             Text subtitle = UiKit.Label(screen, "Subtitle", Loc.T("subtitle"), 52, UiKit.Gold);
-            PlaceCenter(subtitle.rectTransform, new Vector2(0f, 225f), new Vector2(700f, 80f));
-            MakeOrnament(screen, 150f);
+            PlaceCenter(subtitle.rectTransform, new Vector2(0f, 225f * k), new Vector2(700f, 80f));
+            MakeOrnament(screen, 150f * k);
 
             int nextLevel = SaveData.Unlocked;
             LevelDef def = LevelCatalog.Get(nextLevel);
@@ -257,12 +270,12 @@ namespace Mahjong.Core
                 Loc.F("menu_progress", nextLevel + 1, def.ChapterName,
                     SaveData.TotalStars),
                 36, new Color(1f, 0.97f, 0.90f, 0.92f));
-            PlaceCenter(progress.rectTransform, new Vector2(0f, 55f), new Vector2(940f, 60f));
+            PlaceCenter(progress.rectTransform, new Vector2(0f, 55f * k), new Vector2(920f, 60f));
 
             var buttons = new System.Collections.Generic.List<RectTransform>();
             Button play = UiKit.PrimaryButton(screen, "Play",
                 Loc.F("play", nextLevel + 1), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -60f), new Vector2(560f, 120f),
+                new Vector2(0f, -55f * k), new Vector2(560f, 120f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
@@ -271,7 +284,7 @@ namespace Mahjong.Core
             buttons.Add((RectTransform)play.transform);
 
             Button levels = UiKit.PrimaryButton(screen, "Levels", Loc.T("all_levels"),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -205f), new Vector2(560f, 104f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -185f * k), new Vector2(560f, 104f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
@@ -281,7 +294,7 @@ namespace Mahjong.Core
 
             Button sound = UiKit.PrimaryButton(screen, "Sound",
                 SaveData.SoundOn ? Loc.T("sound_on") : Loc.T("sound_off"),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -560f), new Vector2(560f, 104f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -545f * k), new Vector2(560f, 104f),
                 null, SaveData.SoundOn ? "icon_sound_on" : "icon_sound_off",
                 new Color(0.30f, 0.26f, 0.42f, 1f));
             sound.onClick.AddListener(() =>
@@ -293,7 +306,7 @@ namespace Mahjong.Core
                 ShowMenu();
             });
             Button records = UiKit.PrimaryButton(screen, "Records", Loc.T("records"),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -325f), new Vector2(560f, 104f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -305f * k), new Vector2(560f, 104f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
@@ -302,7 +315,7 @@ namespace Mahjong.Core
             buttons.Add((RectTransform)records.transform);
 
             Button language = UiKit.PrimaryButton(screen, "Language", Loc.T("language"),
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -445f), new Vector2(560f, 104f),
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -425f * k), new Vector2(560f, 104f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
@@ -331,13 +344,13 @@ namespace Mahjong.Core
 
             _privacyButton = UiKit.PrimaryButton(screen, "Privacy",
                 Loc.T("privacy_settings"), new Vector2(0.5f, 0f),
-                new Vector2(0f, 150f), new Vector2(470f, 74f),
+                new Vector2(0f, 132f), new Vector2(470f, 74f),
                 () =>
                 {
                     AudioManager.Instance.Play("button");
                     if (!AdsManager.Instance.ShowPrivacyOptions())
                         ShowToast(Loc.T("privacy_unavailable"));
-                }, null, new Color(0.16f, 0.30f, 0.34f, 0.92f));
+                }, null, new Color(0.16f, 0.30f, 0.34f, 0.92f), 12f);
             _privacyButton.gameObject.SetActive(
                 AdsManager.PrivacyOptionsRequired);
 
@@ -346,16 +359,16 @@ namespace Mahjong.Core
                 new Color(1f, 0.97f, 0.90f, 0.65f), TextAnchor.MiddleCenter, false);
             footer.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            footer.rectTransform.anchoredPosition = new Vector2(0f, 72f);
-            footer.rectTransform.sizeDelta = new Vector2(900f, 50f);
+            footer.rectTransform.anchoredPosition = new Vector2(0f, 62f);
+            footer.rectTransform.sizeDelta = new Vector2(880f, 40f);
 
             Text version = UiKit.Label(screen, "BuildStamp", BuildStamp, 25,
                 new Color(1f, 0.97f, 0.90f, 0.55f),
                 TextAnchor.MiddleCenter, false);
             version.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             version.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            version.rectTransform.anchoredPosition = new Vector2(0f, 30f);
-            version.rectTransform.sizeDelta = new Vector2(700f, 40f);
+            version.rectTransform.anchoredPosition = new Vector2(0f, 26f);
+            version.rectTransform.sizeDelta = new Vector2(700f, 32f);
         }
 
         private void MakeOrnament(RectTransform parent, float y)
@@ -393,6 +406,7 @@ namespace Mahjong.Core
 
         public void ShowMap()
         {
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
             AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_menu", 0.38f);
             _fx.SetPetals(true);
@@ -405,6 +419,7 @@ namespace Mahjong.Core
 
         public void ShowRecords()
         {
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
             AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_menu", 0.38f);
             _fx.SetPetals(true);
@@ -417,6 +432,7 @@ namespace Mahjong.Core
 
         public void ShowLanguage()
         {
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
             AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_menu", 0.38f);
             _fx.SetPetals(true);
@@ -429,6 +445,8 @@ namespace Mahjong.Core
 
         public void StartLevel(int level)
         {
+            // Thinking over a board must not dim the screen.
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
             AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_game", 0.30f);
             _fx.SetPetals(false);
@@ -454,9 +472,14 @@ namespace Mahjong.Core
         {
             RectTransform panel = UiKit.GlassPanel(_popupLayer, "Toast",
                 new Vector2(0.5f, 0f), new Vector2(0f, 120f),
-                new Vector2(900f, 96f), 0.85f);
-            UiKit.Label(panel, "ToastText", text, 32, UiKit.Cream,
+                new Vector2(880f, 96f), 0.85f);
+            // The toast eats taps instead of letting them fall
+            // through to the privacy button underneath.
+            panel.GetComponent<Image>().raycastTarget = true;
+            Text toastText = UiKit.Label(panel, "ToastText", text, 32, UiKit.Cream,
                 TextAnchor.MiddleCenter, false);
+            toastText.rectTransform.offsetMin = new Vector2(24f, 0f);
+            toastText.rectTransform.offsetMax = new Vector2(-24f, 0f);
             StartCoroutine(Tween.Run(2.4f, Tween.EaseOutCubic, t =>
             {
                 var group = panel.gameObject.GetComponent<CanvasGroup>();
@@ -472,6 +495,8 @@ namespace Mahjong.Core
         {
             for (int i = _popupLayer.childCount - 1; i >= 0; i--)
                 Destroy(_popupLayer.GetChild(i).gameObject);
+            if (AdsManager.Instance != null)
+                AdsManager.Instance.SetBannerSuppressed(false);
         }
     }
 
