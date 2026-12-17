@@ -33,8 +33,8 @@ public static class MahjongSetup
     private const string GeneratedArtFolder = "Assets/_Project/Generated/ReleaseArt";
 
     /// <summary>Release identity. The build menu verifies these values.</summary>
-    public const string ReleaseVersion = "1.5";
-    public const int ReleaseVersionCode = 15;
+    public const string ReleaseVersion = "1.5.1";
+    public const int ReleaseVersionCode = 16;
     public const string ReleaseBundleId = "com.artemiev.mahjongsadplitok";
     public const string ReleaseProductName = "Mahjong: Garten der Steine";
     public const string ReleaseCompanyName = "Artemiev";
@@ -153,14 +153,15 @@ public static class MahjongSetup
                 return;
             }
 
-            Texture2D defaultIcon = EnsureTextureAsset(
+            // The exact generated 512 icon, kept as a project asset.
+            // Android slots are assigned below through
+            // GetPlatformIcons and SetPlatformIcons only: the old
+            // SetIcons call with a single texture is what produced
+            // the red "6 expected while 1 were specified" error,
+            // because Unity wants one texture per legacy density.
+            EnsureTextureAsset(
                 "icon_512.png", EncodeResized(legacyMaster, 512), false,
                 ref changed);
-            if (defaultIcon != null)
-            {
-                PlayerSettings.SetIcons(NamedBuildTarget.Android,
-                    new[] { defaultIcon }, IconKind.Any);
-            }
 
             AssignPlatformIcons(legacyMaster, backgroundMaster,
                 foregroundMaster, ref changed);
@@ -212,16 +213,17 @@ public static class MahjongSetup
         // AndroidPlatformIconKind lives in the Android editor
         // extension assembly, which is only loaded with Android
         // build support. Reflection keeps this script compiling and
-        // running on any active target; without the module the
-        // default icon above still applies and the adaptive slots
-        // are assigned on the next open with Android active.
+        // running on any active target. Without the module there
+        // is nothing to assign and nothing wrong, so one calm line
+        // instead of a warning: the generated icon lands in every
+        // legacy, round and adaptive slot on the first open with
+        // Android build support active.
         Type kindType = FindTypeByName(
             "UnityEditor.Android.AndroidPlatformIconKind");
         if (kindType == null)
         {
-            Debug.LogWarning("Mahjong: Android icon kinds are not " +
-                             "available (Android build support inactive); " +
-                             "adaptive icon slots were not assigned.");
+            Debug.Log("Mahjong: app icon will be assigned when " +
+                      "Android build support is active.");
             return;
         }
 
@@ -235,6 +237,10 @@ public static class MahjongSetup
                 NamedBuildTarget.Android, kind);
             if (icons == null || icons.Length == 0) continue;
 
+            // Every slot Unity asks for gets a texture, or the
+            // whole kind is skipped: a partial array is exactly
+            // what Unity rejects with a red Console error.
+            bool complete = true;
             foreach (PlatformIcon icon in icons)
             {
                 int size = icon.width;
@@ -248,12 +254,22 @@ public static class MahjongSetup
                         "icon_adaptive_foreground_" + size + ".png",
                         EncodeResized(foregroundMaster, size), false,
                         ref changed);
+                    if (background == null || foreground == null)
+                    {
+                        complete = false;
+                        continue;
+                    }
                     if (icon.maxLayerCount >= 3)
                     {
                         Texture2D monochrome = EnsureTextureAsset(
                             "icon_adaptive_monochrome_" + size + ".png",
                             EncodeMonochrome(foregroundMaster, size), false,
                             ref changed);
+                        if (monochrome == null)
+                        {
+                            complete = false;
+                            continue;
+                        }
                         icon.SetTextures(background, foreground, monochrome);
                     }
                     else
@@ -267,11 +283,19 @@ public static class MahjongSetup
                         "icon_" + kindName.ToLowerInvariant() + "_" + size +
                         ".png", EncodeResized(legacyMaster, size), false,
                         ref changed);
+                    if (legacy == null)
+                    {
+                        complete = false;
+                        continue;
+                    }
                     icon.SetTextures(legacy);
                 }
             }
-            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android,
-                kind, icons);
+            if (complete)
+            {
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android,
+                    kind, icons);
+            }
         }
     }
 
@@ -468,8 +492,46 @@ public static class MahjongSetup
         a += alphaWeight;
     }
 
+    /// <summary>
+    /// Active Input Handling to Input System Package only
+    /// (activeInputHandler 1), which removes the deprecated
+    /// Input Manager warning. The game reads input only through
+    /// uGUI pointer events, driven at runtime by
+    /// InputSystemUIInputModule, so nothing uses the legacy
+    /// UnityEngine.Input class. Changing the backend needs one
+    /// editor restart, offered once here when the value actually
+    /// changes; after that the Console opens clean.
+    /// </summary>
+    private static void EnsureInputSystemBackend()
+    {
+        UnityEngine.Object playerSettings =
+            AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(
+                "ProjectSettings/ProjectSettings.asset");
+        if (playerSettings == null) return;
+        var serialized = new SerializedObject(playerSettings);
+        SerializedProperty handler =
+            serialized.FindProperty("activeInputHandler");
+        if (handler == null || handler.intValue == 1) return;
+        handler.intValue = 1;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(playerSettings);
+        AssetDatabase.SaveAssets();
+        Debug.Log("Mahjong: Active Input Handling set to Input " +
+                  "System Package. Restart Unity once to apply.");
+        if (EditorUtility.DisplayDialog(
+                "Mahjong: restart Unity",
+                "Input now runs on the Input System package. " +
+                "Restart Unity once so taps and clicks use it.",
+                "Restart now", "Later"))
+        {
+            EditorApplication.OpenProject(
+                Directory.GetCurrentDirectory());
+        }
+    }
+
     private static void EnsureSetup(bool openSceneIfUntitled)
     {
+        EnsureInputSystemBackend();
         EnsureUrp();
         ConfigureAndroid();
         SyncAdMobManifest();

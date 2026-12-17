@@ -8,6 +8,7 @@ using Mahjong.PlayGames;
 using Mahjong.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace Mahjong.Core
@@ -24,7 +25,7 @@ namespace Mahjong.Core
 
         // Visible build stamp in the main menu, so it is obvious
         // at a glance which update actually reached this copy.
-        public const string BuildStamp = "Version 1.5 · 18.12.2026";
+        public const string BuildStamp = "Version 1.5.1 · 18.12.2026";
 
         private RectTransform _bgLayer;
         private RectTransform _screenLayer;
@@ -81,12 +82,27 @@ namespace Mahjong.Core
             canvasGo.AddComponent<ResponsiveScaler>();
             canvasGo.AddComponent<GraphicRaycaster>();
 
-            if (FindFirstObjectByType<EventSystem>() == null)
+            // uGUI pointer input on the Input System package:
+            // InputSystemUIInputModule is the drop-in replacement
+            // for StandaloneInputModule, preconfigured with the
+            // default UI actions for mouse and touch. Buttons and
+            // tile taps arrive as the same pointer events.
+            EventSystem eventSystem = FindFirstObjectByType<EventSystem>();
+            if (eventSystem == null)
             {
                 var eventGo = new GameObject("EventSystem");
                 DontDestroyOnLoad(eventGo);
-                eventGo.AddComponent<EventSystem>();
-                eventGo.AddComponent<StandaloneInputModule>();
+                eventSystem = eventGo.AddComponent<EventSystem>();
+            }
+            foreach (StandaloneInputModule legacy in
+                     eventSystem.GetComponents<StandaloneInputModule>())
+            {
+                Destroy(legacy);
+            }
+            if (eventSystem.GetComponent<InputSystemUIInputModule>() == null)
+            {
+                eventSystem.gameObject
+                    .AddComponent<InputSystemUIInputModule>();
             }
 
             RectTransform root = (RectTransform)canvasGo.transform;

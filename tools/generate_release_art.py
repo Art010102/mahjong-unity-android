@@ -96,28 +96,50 @@ def paste_center(base, layer, cx, cy):
 
 
 def icon_background(size=432):
-    """Square crop of the menu garden: moon, pagoda, bamboo."""
-    bg = load_art("bg_menu")  # 1080x1920
-    crop = bg.crop((150, 90, 930, 870)).resize((size, size), Image.LANCZOS)
-    crop = ImageEnhance.Brightness(crop).enhance(0.92)
-    crop = ImageEnhance.Color(crop).enhance(1.05)
-    # Gentle vignette so the tile in front carries the icon.
+    """Blurred garden colours from the exact generated app icon.
+
+    app_icon_512.txt is the source of truth: it is byte for byte
+    the generated 512 icon Sasha approved for the store and the
+    phone. The adaptive background is that same artwork softened
+    and darkened, so the launcher mask never reveals a different
+    picture around the foreground.
+    """
+    icon = load_art("app_icon_512").resize((size, size), Image.LANCZOS)
+    icon = icon.filter(ImageFilter.GaussianBlur(size * 0.045))
+    icon = ImageEnhance.Brightness(icon).enhance(0.70)
+    icon = ImageEnhance.Color(icon).enhance(0.92)
     vignette = Image.new("L", (size, size), 0)
     draw = ImageDraw.Draw(vignette)
     draw.ellipse((-size * 0.35, -size * 0.35, size * 1.35, size * 1.35),
                  fill=255)
     vignette = vignette.filter(ImageFilter.GaussianBlur(size // 6))
     dark = Image.new("RGBA", (size, size), (5, 16, 24, 255))
-    return Image.composite(crop, dark, vignette)
+    return Image.composite(icon, dark, vignette)
 
 
 def icon_foreground(size=432):
-    """Two tiles on transparency, kept inside the adaptive safe zone."""
+    """The exact generated icon inside the adaptive safe zone.
+
+    An adaptive layer is 108dp, launchers show the central 72dp
+    and only the central 66dp circle is guaranteed. The whole
+    icon artwork, peacock tile, side tiles, moon and sakura, is
+    scaled to 64 percent of the layer with rounded corners, so
+    square and squircle masks show it complete and the circle
+    mask only trims the card corners, never the central tile.
+    """
     layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    back = tile_with_shadow(load_art("tile_10"), int(size * 0.52), 13)
-    front = tile_with_shadow(load_art("tile_32"), int(size * 0.60), -6)
-    paste_center(layer, back, size * 0.40, size * 0.54)
-    paste_center(layer, front, size * 0.58, size * 0.48)
+    inner = int(size * 0.64)
+    icon = load_art("app_icon_512").resize((inner, inner), Image.LANCZOS)
+    mask = Image.new("L", (inner, inner), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, inner - 1, inner - 1), radius=int(inner * 0.14), fill=255)
+    icon.putalpha(mask)
+    shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    offset = (size - inner) // 2
+    shadow.paste((3, 10, 14, 165), (offset, offset + int(size * 0.018)), mask)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(size * 0.018))
+    layer.alpha_composite(shadow)
+    layer.alpha_composite(icon, (offset, offset))
     return layer
 
 
@@ -152,13 +174,14 @@ def main():
     PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
     background = icon_background(432)
     foreground = icon_foreground(432)
-    legacy = background.resize((512, 512), Image.LANCZOS)
-    legacy.alpha_composite(foreground.resize((512, 512), Image.LANCZOS))
+    # Legacy and round slots use the exact generated icon as is.
+    # Never rewrite app_icon_512 here: its bytes are the approved
+    # store and phone icon, and quantizing would change them.
+    legacy = load_art("app_icon_512")
     logo = splash_logo(1024)
 
     write_b64("app_icon_adaptive_background", background, quantize=True)
     write_b64("app_icon_adaptive_foreground", foreground, quantize=True)
-    write_b64("app_icon_512", legacy, quantize=True)
     write_b64("splash_logo", logo, quantize=True)
 
     background.save(PREVIEW_DIR / "icon_background.png")
