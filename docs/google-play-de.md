@@ -38,7 +38,8 @@ Das erwartet dich:
   Punktzahl, beste Zeit und bestes Combo
 - Ruhige Musik und sanfte Klänge, jederzeit abschaltbar
 - 40 Sprachen, Deutsch ist die Standardsprache
-- Keine Werbung, keine Käufe, kein Konto, funktioniert offline
+- Ruhiges Banner am unteren Bildschirmrand, keine Vollbildwerbung
+- Keine Käufe, kein Konto, das Spiel selbst funktioniert auch offline
 
 Lehn dich zurück, atme durch und lass die Steine verschwinden. Ein
 Level dauert wenige Minuten und passt in jede Pause.
@@ -60,18 +61,58 @@ Vorschlag für Screenshots: Hauptmenü mit Sakura, ein mittleres Level,
 die Levelkarte, die Rekorde und der Sieg Bildschirm mit Sternen.
 Alle Screenshots auf Deutsch aufnehmen, passend zum Listing.
 
-## Datensicherheit und Inhalte
+## Werbung, Datensicherheit und Inhalte
 
-- Die App erhebt keine Daten. Fortschritt, Rekorde, Sprache und
-  Ton Einstellung bleiben lokal im PlayerPrefs auf dem Gerät.
-- Keine Werbung, keine Analyse, keine Konten, keine Käufe.
-- Im Formular zur Datensicherheit: keine Daten erhoben, keine Daten
-  geteilt.
-- Trotzdem verlangt Google Play eine URL zur Datenschutzerklärung.
-  Einen kurzen Text hosten, zum Beispiel als Seite im Repository,
-  und die URL in der Play Console eintragen.
+- Die App enthält Werbung: ein anchored adaptive Banner von Google
+  AdMob am unteren Bildschirmrand, im Hauptmenü, auf der Levelkarte,
+  in den Rekorden, in der Sprachauswahl und im Spiel. Keine
+  Interstitials, keine Rewarded Ads, keine Werbung über den Steinen.
+- Aktuell sind Googles offizielle Test IDs eingebaut, Testwerbung
+  bringt kein Geld. Vor der Veröffentlichung in AdMob eine eigene
+  App und eine eigene Banner Anzeigeneinheit anlegen und die zwei
+  Werte in Assets/_Project/Scripts/Ads/AdsConfig.cs ersetzen,
+  UseTestAds auf false setzen. Die App ID im Android Manifest wird
+  beim nächsten Öffnen des Projekts automatisch synchronisiert.
+  Ohne eigene IDs gibt es keinen Umsatz.
+- In AdMob unter Privacy and messaging die Consent Nachrichten
+  anlegen, sonst kann die UMP Form im Spiel nichts anzeigen. Die
+  App fragt Werbung erst an, wenn canRequestAds() es erlaubt, und
+  zeigt die Datenschutzeinstellungen, wenn UMP eine Privacy Options
+  Schaltfläche verlangt.
+- Advertising ID: Ja, die App nutzt die Advertising ID über das
+  Google Mobile Ads SDK, Berechtigung AD_ID ist deklariert. In der
+  Play Console die Advertising ID Deklaration ausfüllen: Zwecke
+  Werbung, Analyse und Betrugsprävention.
+- Unser eigener Code liest die Advertising ID nicht und verknüpft
+  sie nicht mit der lokalen anonymen User ID. Diese Verknüpfung
+  wäre ohne ausdrückliche Einwilligung ein Verstoß gegen die Google
+  Play Richtlinie zum Zurücksetzen der Advertising ID.
+- Data safety Formular, nach Googles offizieller Deklaration für
+  das Google Mobile Ads SDK. Erhoben und geteilt werden durch das
+  SDK automatisch:
+  - Device or other IDs: Android Advertising ID, App Set ID und
+    gegebenenfalls IDs angemeldeter Konten auf dem Gerät.
+  - App interactions: App Start, Tippen und Videoansichten.
+  - Diagnostics: Crash Logs, App Startzeit, Hang Rate und
+    Energieverbrauch.
+  - Approximate location: aus der IP Adresse geschätzte allgemeine
+    Position. Kein genauer Standort, keine Standort Berechtigung.
+  - Zwecke für alle: Werbung, Analyse und Betrugsprävention.
+  - Daten werden bei der Übertragung verschlüsselt. Nutzer können
+    die Advertising ID in den Android Einstellungen zurücksetzen
+    oder löschen.
+- Lokal auf dem Gerät bleiben Fortschritt, Rekorde, Sprache, Ton
+  Einstellung und die anonyme User ID im PlayerPrefs. Die User ID
+  wird nicht an unsere Server gesendet, es gibt keine eigenen
+  Server, und sie ist mit keinen persönlichen Daten verknüpft.
+- Datenschutzerklärung: Text liegt in docs/privacy-policy-de.md
+  und docs/privacy-policy-en.md. Für die Play Console muss sie
+  unter einer öffentlichen URL erreichbar sein, zum Beispiel als
+  Seite im Repository oder auf einer eigenen Website, und die URL
+  wird in der Play Console eingetragen.
 - Zielgruppe: alle Altersgruppen, keine Gewalt, keine Glücksspiel
-  Elemente. Fragebogen zur Alterseinstufung entsprechend ausfüllen.
+  Elemente. Fragebogen zur Alterseinstufung entsprechend
+  ausfüllen, Werbung im Fragebogen angeben.
 
 ## Technische Checkliste vor dem Upload
 
@@ -85,7 +126,11 @@ Alle Screenshots auf Deutsch aufnehmen, passend zum Listing.
    getrennt aufbewahren. Play App Signing in der Console aktivieren.
 5. Versionscode bei jedem Upload erhöhen, Versionsname pflegen.
 6. AAB auf einem echten Gerät testen: Start auf Deutsch, Sprache
-   wechseln, Rekorde, Ton an und aus, ein Level komplett spielen.
+   wechseln, Rekorde, Ton an und aus, ein Level komplett spielen,
+   Consent Form, Banner unten ohne Überdeckung der Steine,
+   Datenschutzeinstellungen und User ID in den Rekorden prüfen.
+   Mit Test IDs muss Testwerbung erscheinen, mit eigenen IDs
+   niemals auf eigene Werbung klicken.
 7. Persönliches Entwicklerkonto, das nach dem 13. November 2023
    erstellt wurde: zuerst geschlossener Test mit mindestens
    12 Testern über 14 Tage, danach Produktion beantragen.

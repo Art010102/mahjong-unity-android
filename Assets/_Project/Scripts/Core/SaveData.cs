@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Mahjong.Core
@@ -16,6 +17,7 @@ namespace Mahjong.Core
         private const string KeySound = "mj_sound";
         private const string KeyMusic = "mj_music";
         private const string KeyLanguage = "mj_lang";
+        private const string KeyUserId = "mj_user_id";
 
         /// <summary>Highest unlocked level index, 0 based. Always at least 0.</summary>
         public static int Unlocked
@@ -127,6 +129,28 @@ namespace Mahjong.Core
         {
             get { return PlayerPrefs.GetString(KeyLanguage, ""); }
             set { PlayerPrefs.SetString(KeyLanguage, value); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>
+        /// Anonymous local User ID: a random UUID created once on
+        /// first launch and kept in PlayerPrefs. It carries no
+        /// personal data, is shown in the records screen for support,
+        /// and is never linked to the Advertising ID, which our code
+        /// does not read at all.
+        /// </summary>
+        public static string UserId
+        {
+            get
+            {
+                string id = PlayerPrefs.GetString(KeyUserId, "");
+                if (string.IsNullOrEmpty(id))
+                {
+                    id = Guid.NewGuid().ToString("D");
+                    PlayerPrefs.SetString(KeyUserId, id);
+                    PlayerPrefs.Save();
+                }
+                return id;
+            }
         }
     }
 }

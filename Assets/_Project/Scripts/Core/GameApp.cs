@@ -1,4 +1,5 @@
 using System.Collections;
+using Mahjong.Ads;
 using Mahjong.Audio;
 using Mahjong.Effects;
 using Mahjong.Levels;
@@ -22,7 +23,9 @@ namespace Mahjong.Core
         private RectTransform _bgLayer;
         private RectTransform _screenLayer;
         private RectTransform _fxLayer;
+        private RectTransform _adsLayer;
         private RectTransform _popupLayer;
+        private Button _privacyButton;
         private Image _background;
         private GameObject _currentScreen;
         private AmbientFx _fx;
@@ -77,6 +80,7 @@ namespace Mahjong.Core
             _screenLayer = UiKit.Full(root, "ScreenLayer");
             _screenLayer.gameObject.AddComponent<SafeAreaFitter>();
             _fxLayer = UiKit.Full(root, "FxLayer");
+            _adsLayer = UiKit.Full(root, "AdsLayer");
             _popupLayer = UiKit.Full(root, "PopupLayer");
             _popupLayer.gameObject.AddComponent<SafeAreaFitter>();
 
@@ -95,6 +99,9 @@ namespace Mahjong.Core
             _fx = gameObject.AddComponent<AmbientFx>();
             _fx.Init(_fxLayer);
             gameObject.AddComponent<AudioManager>();
+            var ads = gameObject.AddComponent<AdsManager>();
+            ads.Init(_adsLayer);
+            ads.SetBannerVisible(false);
 
             StartCoroutine(LoadingFlow());
         }
@@ -222,6 +229,7 @@ namespace Mahjong.Core
             SetBackground("bg_menu", 0.22f);
             _fx.SetPetals(true);
             ClearPopups();
+            AdsManager.Instance.SetBannerVisible(true);
 
             RectTransform screen = UiKit.Full(_screenLayer, "MenuScreen");
             ReplaceScreen(screen.gameObject);
@@ -317,6 +325,18 @@ namespace Mahjong.Core
                 }, null, 0.12f + delayIndex * 0.11f));
             }
 
+            _privacyButton = UiKit.PrimaryButton(screen, "Privacy",
+                Loc.T("privacy_settings"), new Vector2(0.5f, 0f),
+                new Vector2(0f, 150f), new Vector2(470f, 74f),
+                () =>
+                {
+                    AudioManager.Instance.Play("button");
+                    if (!AdsManager.Instance.ShowPrivacyOptions())
+                        ShowToast(Loc.T("privacy_unavailable"));
+                }, null, new Color(0.16f, 0.30f, 0.34f, 0.92f));
+            _privacyButton.gameObject.SetActive(
+                AdsManager.PrivacyOptionsRequired);
+
             Text footer = UiKit.Label(screen, "Footer",
                 Loc.T("footer"), 30,
                 new Color(1f, 0.97f, 0.90f, 0.65f), TextAnchor.MiddleCenter, false);
@@ -361,6 +381,7 @@ namespace Mahjong.Core
 
         public void ShowMap()
         {
+            AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_menu", 0.38f);
             _fx.SetPetals(true);
             ClearPopups();
@@ -372,6 +393,7 @@ namespace Mahjong.Core
 
         public void ShowRecords()
         {
+            AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_menu", 0.38f);
             _fx.SetPetals(true);
             ClearPopups();
@@ -383,6 +405,7 @@ namespace Mahjong.Core
 
         public void ShowLanguage()
         {
+            AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_menu", 0.38f);
             _fx.SetPetals(true);
             ClearPopups();
@@ -394,6 +417,7 @@ namespace Mahjong.Core
 
         public void StartLevel(int level)
         {
+            AdsManager.Instance.SetBannerVisible(true);
             SetBackground("bg_game", 0.30f);
             _fx.SetPetals(false);
             ClearPopups();
@@ -401,6 +425,35 @@ namespace Mahjong.Core
             ReplaceScreen(screen.gameObject);
             var game = screen.gameObject.AddComponent<GameScreen>();
             game.Init(this, level);
+        }
+
+        private void Update()
+        {
+            if (_privacyButton != null)
+            {
+                bool show = AdsManager.PrivacyOptionsRequired;
+                if (_privacyButton.gameObject.activeSelf != show)
+                    _privacyButton.gameObject.SetActive(show);
+            }
+        }
+
+        /// <summary>Small transient message above the banner strip.</summary>
+        public void ShowToast(string text)
+        {
+            RectTransform panel = UiKit.GlassPanel(_popupLayer, "Toast",
+                new Vector2(0.5f, 0f), new Vector2(0f, 120f),
+                new Vector2(900f, 96f), 0.85f);
+            UiKit.Label(panel, "ToastText", text, 32, UiKit.Cream,
+                TextAnchor.MiddleCenter, false);
+            StartCoroutine(Tween.Run(2.4f, Tween.EaseOutCubic, t =>
+            {
+                var group = panel.gameObject.GetComponent<CanvasGroup>();
+                if (group == null) group = panel.gameObject.AddComponent<CanvasGroup>();
+                group.alpha = t < 0.75f ? 1f : 1f - (t - 0.75f) / 0.25f;
+            }, () =>
+            {
+                if (panel != null) Destroy(panel.gameObject);
+            }));
         }
 
         public void ClearPopups()

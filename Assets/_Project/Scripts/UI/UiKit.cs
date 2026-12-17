@@ -327,12 +327,16 @@ namespace Mahjong.UI
         }
     }
 
-    /// <summary>Keeps content inside the device safe area (notches).</summary>
+    /// <summary>
+    /// Keeps content inside the device safe area (notches) and above
+    /// the reserved banner strip, so ads never cover game content.
+    /// </summary>
     public sealed class SafeAreaFitter : MonoBehaviour
     {
         private RectTransform _rect;
         private Rect _lastSafeArea;
         private Vector2Int _lastScreen;
+        private float _lastReserved;
 
         private void Awake()
         {
@@ -343,7 +347,8 @@ namespace Mahjong.UI
         private void Update()
         {
             if (Screen.safeArea != _lastSafeArea ||
-                Screen.width != _lastScreen.x || Screen.height != _lastScreen.y)
+                Screen.width != _lastScreen.x || Screen.height != _lastScreen.y ||
+                !Mathf.Approximately(Ads.AdsManager.ReservedBottomPixels, _lastReserved))
                 Apply();
         }
 
@@ -351,13 +356,15 @@ namespace Mahjong.UI
         {
             _lastSafeArea = Screen.safeArea;
             _lastScreen = new Vector2Int(Screen.width, Screen.height);
+            _lastReserved = Ads.AdsManager.ReservedBottomPixels;
             if (Screen.width <= 0 || Screen.height <= 0) return;
             Vector2 min = _lastSafeArea.position;
             Vector2 max = _lastSafeArea.position + _lastSafeArea.size;
             min.x /= Screen.width;
-            min.y /= Screen.height;
+            min.y = (min.y + _lastReserved) / Screen.height;
             max.x /= Screen.width;
             max.y /= Screen.height;
+            if (min.y > max.y) min.y = max.y;
             _rect.anchorMin = min;
             _rect.anchorMax = max;
             _rect.offsetMin = Vector2.zero;

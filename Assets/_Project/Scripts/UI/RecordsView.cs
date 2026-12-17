@@ -1,4 +1,5 @@
 using System.Collections;
+using Mahjong.Ads;
 using Mahjong.Audio;
 using Mahjong.Core;
 using Mahjong.Effects;
@@ -47,6 +48,7 @@ namespace Mahjong.UI
 
             BuildSummary(screen);
             BuildList(screen);
+            BuildFooter(screen);
         }
 
         private void BuildSummary(RectTransform screen)
@@ -94,7 +96,7 @@ namespace Mahjong.UI
         {
             float top = 86f + 64f + SummaryHeight + 36f;
             RectTransform scrollRect = UiKit.Rect(screen, "Scroll",
-                Vector2.zero, Vector2.one, new Vector2(0f, 24f), new Vector2(0f, -top));
+                Vector2.zero, Vector2.one, new Vector2(0f, 150f), new Vector2(0f, -top));
             var scrollImage = scrollRect.gameObject.AddComponent<Image>();
             scrollImage.color = new Color(0f, 0f, 0f, 0.01f);
             var scroll = scrollRect.gameObject.AddComponent<ScrollRect>();
@@ -130,6 +132,63 @@ namespace Mahjong.UI
                 empty.rectTransform.anchorMax = new Vector2(0.5f, 1f);
                 empty.rectTransform.anchoredPosition = new Vector2(0f, -170f);
                 empty.rectTransform.sizeDelta = new Vector2(860f, 90f);
+            }
+        }
+
+        /// <summary>
+        /// Anonymous local User ID for support, with copy button,
+        /// plus the UMP privacy options entry when required. The
+        /// User ID is never linked to the Advertising ID.
+        /// </summary>
+        private void BuildFooter(RectTransform screen)
+        {
+            RectTransform panel = UiKit.GlassPanel(screen, "UserIdPanel",
+                new Vector2(0.5f, 0f), new Vector2(0f, 72f),
+                new Vector2(980f, 118f), 0.55f);
+
+            Text idLabel = UiKit.Label(panel, "UserId",
+                Loc.T("user_id") + ": " + SaveData.UserId, 28,
+                new Color(1f, 0.97f, 0.90f, 0.88f),
+                TextAnchor.MiddleLeft, false);
+            idLabel.rectTransform.anchorMin = new Vector2(0f, 0f);
+            idLabel.rectTransform.anchorMax = new Vector2(0.58f, 1f);
+            idLabel.rectTransform.offsetMin = new Vector2(30f, 0f);
+            idLabel.rectTransform.offsetMax = Vector2.zero;
+
+            Button copy = UiKit.PrimaryButton(panel, "CopyUserId",
+                Loc.T("copy"), new Vector2(1f, 0.5f),
+                new Vector2(-300f, 0f), new Vector2(190f, 76f), null, null,
+                new Color(0.16f, 0.34f, 0.48f, 1f));
+            copy.onClick.AddListener(() =>
+            {
+                GUIUtility.systemCopyBuffer = SaveData.UserId;
+                AudioManager.Instance.Play("button");
+                Text label = copy.GetComponentInChildren<Text>();
+                if (label != null) label.text = Loc.T("copied");
+            });
+
+            Button privacy = UiKit.PrimaryButton(panel, "Privacy",
+                Loc.T("privacy_settings"), new Vector2(1f, 0.5f),
+                new Vector2(-105f, 0f), new Vector2(190f, 76f),
+                () =>
+                {
+                    AudioManager.Instance.Play("button");
+                    if (!AdsManager.Instance.ShowPrivacyOptions())
+                        _app.ShowToast(Loc.T("privacy_unavailable"));
+                }, null, new Color(0.16f, 0.30f, 0.34f, 0.92f));
+            privacy.gameObject.SetActive(AdsManager.PrivacyOptionsRequired);
+            _privacyButton = privacy;
+        }
+
+        private Button _privacyButton;
+
+        private void Update()
+        {
+            if (_privacyButton != null)
+            {
+                bool show = AdsManager.PrivacyOptionsRequired;
+                if (_privacyButton.gameObject.activeSelf != show)
+                    _privacyButton.gameObject.SetActive(show);
             }
         }
 

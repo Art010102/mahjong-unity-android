@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using Mahjong.Ads;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
@@ -85,6 +88,7 @@ public static class MahjongSetup
     {
         EnsureUrp();
         ConfigureAndroid();
+        SyncAdMobManifest();
 
         bool sceneExists = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null;
         if (!sceneExists)
@@ -120,6 +124,29 @@ public static class MahjongSetup
             Scene active = SceneManager.GetActiveScene();
             if (openSceneIfUntitled && string.IsNullOrEmpty(active.path) && !active.isDirty)
                 EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the AdMob APPLICATION_ID in the ads library manifest
+    /// equal to AdsConfig.AndroidAppId, so replacing the test ID
+    /// with a real one is a single edit in AdsConfig.cs.
+    /// </summary>
+    private static void SyncAdMobManifest()
+    {
+        const string manifestPath =
+            "Assets/Plugins/Android/MahjongAds.androidlib/src/main/AndroidManifest.xml";
+        if (!File.Exists(manifestPath)) return;
+        string text = File.ReadAllText(manifestPath);
+        string updated = Regex.Replace(text,
+            "(com\\.google\\.android\\.gms\\.ads\\.APPLICATION_ID\"\\s+android:value=\")[^\"]*(\")",
+            "${1}" + AdsConfig.AndroidAppId + "${2}");
+        if (updated != text)
+        {
+            File.WriteAllText(manifestPath, updated);
+            AssetDatabase.Refresh();
+            Debug.Log("Mahjong: AdMob App ID synced into Android manifest" +
+                      (AdsConfig.UseTestAds ? " (test ID)." : "."));
         }
     }
 
