@@ -1,0 +1,1 @@
+{"author":{"name":"Art010102"},"description":"Editor-only bootstrap that syncs the Mahjong: Garten der Steine project with GitHub origin/main once per editor session, so updates arrive inside Unity with no manual git commands.","displayName":"Mahjong Updater","keywords":["mahjong","updater","editor"],"name":"com.artemiev.mahjong.updater","unity":"7000.0","version":"1.0.0"}

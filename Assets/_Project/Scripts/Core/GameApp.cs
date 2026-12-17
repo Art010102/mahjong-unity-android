@@ -20,6 +20,10 @@ namespace Mahjong.Core
     {
         public static GameApp Instance { get; private set; }
 
+        // Visible build stamp in the main menu, so it is obvious
+        // at a glance which update actually reached this copy.
+        public const string BuildStamp = "Version 1.3 · 17.12.2026";
+
         private RectTransform _bgLayer;
         private RectTransform _screenLayer;
         private RectTransform _fxLayer;
@@ -342,8 +346,16 @@ namespace Mahjong.Core
                 new Color(1f, 0.97f, 0.90f, 0.65f), TextAnchor.MiddleCenter, false);
             footer.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            footer.rectTransform.anchoredPosition = new Vector2(0f, 64f);
+            footer.rectTransform.anchoredPosition = new Vector2(0f, 72f);
             footer.rectTransform.sizeDelta = new Vector2(900f, 50f);
+
+            Text version = UiKit.Label(screen, "BuildStamp", BuildStamp, 25,
+                new Color(1f, 0.97f, 0.90f, 0.55f),
+                TextAnchor.MiddleCenter, false);
+            version.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            version.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            version.rectTransform.anchoredPosition = new Vector2(0f, 30f);
+            version.rectTransform.sizeDelta = new Vector2(700f, 40f);
         }
 
         private void MakeOrnament(RectTransform parent, float y)

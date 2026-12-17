@@ -1,1 +1,14 @@
-{"dependencies":{"com.unity.modules.audio":"1.0.0","com.unity.modules.imageconversion":"1.0.0","com.unity.modules.imgui":"1.0.0","com.unity.modules.jsonserialize":"1.0.0","com.unity.modules.particlesystem":"1.0.0","com.unity.modules.ui":"1.0.0","com.unity.modules.uielements":"1.0.0","com.unity.render-pipelines.universal":"18.0.0","com.unity.ugui":"7.0.0"}}
+{
+  "dependencies": {
+    "com.artemiev.mahjong.updater": "https://github.com/Art010102/mahjong-unity-android.git?path=/Tools/MahjongUpdaterPackage",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.ui": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.render-pipelines.universal": "18.0.0",
+    "com.unity.ugui": "7.0.0"
+  }
+}
