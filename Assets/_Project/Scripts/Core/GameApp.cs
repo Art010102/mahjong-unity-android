@@ -1,0 +1,422 @@
+using System.Collections;
+using Mahjong.Audio;
+using Mahjong.Effects;
+using Mahjong.Levels;
+using Mahjong.UI;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Mahjong.Core
+{
+    /// <summary>
+    /// Entry point. A RuntimeInitializeOnLoadMethod builds the whole game
+    /// from code, so pressing Play in any scene (including the empty
+    /// scene Unity opens for a fresh project) starts Mahjong. The editor
+    /// setup additionally creates Assets/Scenes/Main.unity for builds.
+    /// </summary>
+    public sealed class GameApp : MonoBehaviour
+    {
+        public static GameApp Instance { get; private set; }
+
+        private RectTransform _bgLayer;
+        private RectTransform _screenLayer;
+        private RectTransform _fxLayer;
+        private RectTransform _popupLayer;
+        private Image _background;
+        private GameObject _currentScreen;
+        private AmbientFx _fx;
+        private bool _loaded;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Bootstrap()
+        {
+            if (Instance != null) return;
+            var go = new GameObject("MahjongGame");
+            DontDestroyOnLoad(go);
+            go.AddComponent<GameApp>();
+        }
+
+        private void Awake()
+        {
+            Instance = this;
+            Application.targetFrameRate = 120;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+
+            if (Camera.main == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                Camera cam = camGo.AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.04f, 0.09f, 0.11f);
+                camGo.AddComponent<AudioListener>();
+                DontDestroyOnLoad(camGo);
+            }
+
+            var canvasGo = new GameObject("MahjongCanvas");
+            DontDestroyOnLoad(canvasGo);
+            Canvas canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.matchWidthOrHeight = 0.5f;
+            canvasGo.AddComponent<GraphicRaycaster>();
+
+            if (FindFirstObjectByType<EventSystem>() == null)
+            {
+                var eventGo = new GameObject("EventSystem");
+                DontDestroyOnLoad(eventGo);
+                eventGo.AddComponent<EventSystem>();
+                eventGo.AddComponent<StandaloneInputModule>();
+            }
+
+            RectTransform root = (RectTransform)canvasGo.transform;
+            _bgLayer = UiKit.Full(root, "BackgroundLayer");
+            _screenLayer = UiKit.Full(root, "ScreenLayer");
+            _screenLayer.gameObject.AddComponent<SafeAreaFitter>();
+            _fxLayer = UiKit.Full(root, "FxLayer");
+            _popupLayer = UiKit.Full(root, "PopupLayer");
+            _popupLayer.gameObject.AddComponent<SafeAreaFitter>();
+
+            RectTransform bgRect = UiKit.Full(_bgLayer, "Background");
+            _background = bgRect.gameObject.AddComponent<Image>();
+            _background.color = new Color(0.05f, 0.11f, 0.13f);
+            _background.raycastTarget = false;
+            bgRect.gameObject.AddComponent<AspectFill>();
+
+            // Soft dark veil so UI stays readable over the painting.
+            RectTransform veil = UiKit.Full(_bgLayer, "Veil");
+            var veilImage = veil.gameObject.AddComponent<Image>();
+            veilImage.color = new Color(0.02f, 0.05f, 0.07f, 0.30f);
+            veilImage.raycastTarget = false;
+
+            _fx = gameObject.AddComponent<AmbientFx>();
+            _fx.Init(_fxLayer);
+            gameObject.AddComponent<AudioManager>();
+
+            StartCoroutine(LoadingFlow());
+        }
+
+        public AmbientFx Fx
+        {
+            get { return _fx; }
+        }
+
+        public RectTransform PopupLayer
+        {
+            get { return _popupLayer; }
+        }
+
+        private void SetBackground(string spriteName, float veilAlpha)
+        {
+            Sprite sprite = AssetBank.Sprite(spriteName);
+            if (sprite != null)
+            {
+                _background.sprite = sprite;
+                _background.color = Color.white;
+            }
+            Transform veil = _bgLayer.Find("Veil");
+            if (veil != null)
+                veil.GetComponent<Image>().color = new Color(0.02f, 0.05f, 0.07f, veilAlpha);
+        }
+
+        private void ReplaceScreen(GameObject screen)
+        {
+            if (_currentScreen != null) Destroy(_currentScreen);
+            _currentScreen = screen;
+        }
+
+        // ---------- loading ----------
+
+        private IEnumerator LoadingFlow()
+        {
+            RectTransform screen = UiKit.Full(_screenLayer, "LoadingScreen");
+            ReplaceScreen(screen.gameObject);
+
+            Text title = UiKit.Label(screen, "Title", "MAHJONG", 104, UiKit.Cream);
+            title.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            title.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            title.rectTransform.anchoredPosition = new Vector2(0f, 260f);
+            title.rectTransform.sizeDelta = new Vector2(900f, 140f);
+            title.fontStyle = FontStyle.Bold;
+
+            Text subtitle = UiKit.Label(screen, "Subtitle", "Сад плиток", 44, UiKit.Gold);
+            subtitle.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            subtitle.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            subtitle.rectTransform.anchoredPosition = new Vector2(0f, 165f);
+            subtitle.rectTransform.sizeDelta = new Vector2(700f, 70f);
+
+            RectTransform barBack = UiKit.Box(screen, "BarBack", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -60f), new Vector2(720f, 34f));
+            var barBackImage = barBack.gameObject.AddComponent<Image>();
+            barBackImage.sprite = UiKit.Rounded;
+            barBackImage.type = Image.Type.Sliced;
+            barBackImage.color = new Color(0f, 0f, 0f, 0.45f);
+
+            RectTransform barFill = UiKit.Rect(barBack, "BarFill",
+                new Vector2(0f, 0.12f), new Vector2(0f, 0.88f),
+                new Vector2(6f, 0f), new Vector2(6f, 0f));
+            var barFillImage = barFill.gameObject.AddComponent<Image>();
+            barFillImage.sprite = UiKit.Rounded;
+            barFillImage.type = Image.Type.Sliced;
+            barFillImage.color = UiKit.Gold;
+            barFillImage.raycastTarget = false;
+
+            Text stage = UiKit.Label(screen, "Stage", "Раскладываем плитки...", 34, UiKit.Cream);
+            stage.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            stage.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            stage.rectTransform.anchoredPosition = new Vector2(0f, -135f);
+            stage.rectTransform.sizeDelta = new Vector2(900f, 55f);
+
+            string[] tips =
+            {
+                "Совет: свободная плитка открыта слева или справа и сверху ничем не накрыта.",
+                "Совет: цветы подходят к любым цветам, сезоны к любым сезонам.",
+                "Совет: быстрые пары подряд дают комбо и больше очков.",
+                "Совет: каждый уровень гарантированно имеет решение."
+            };
+            Text tip = UiKit.Label(screen, "Tip", tips[0], 31,
+                new Color(1f, 0.97f, 0.90f, 0.75f), TextAnchor.MiddleCenter, false);
+            tip.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            tip.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            tip.rectTransform.anchoredPosition = new Vector2(0f, -330f);
+            tip.rectTransform.sizeDelta = new Vector2(860f, 120f);
+
+            string[] stages =
+            {
+                "Раскладываем плитки...", "Рисуем бамбук и драконов...",
+                "Зажигаем фонари...", "Настраиваем колокольчики..."
+            };
+
+            // Decode art and audio in slices so the bar really moves.
+            int tipIndex = 0;
+            float tipTimer = 0f;
+            foreach (float progress in AssetBank.LoadAll())
+            {
+                barFill.anchorMax = new Vector2(progress, 0.88f);
+                int stageIndex = Mathf.Min(stages.Length - 1,
+                    Mathf.FloorToInt(progress * stages.Length));
+                stage.text = stages[stageIndex];
+                tipTimer += Time.deltaTime;
+                if (tipTimer > 1.6f)
+                {
+                    tipTimer = 0f;
+                    tipIndex = (tipIndex + 1) % tips.Length;
+                    tip.text = tips[tipIndex];
+                }
+                yield return null;
+            }
+
+            barFill.anchorMax = new Vector2(1f, 0.88f);
+            stage.text = "Готово";
+            _loaded = true;
+            AudioManager.Instance.StartMusic();
+            yield return new WaitForSecondsRealtime(0.35f);
+            ShowMenu();
+        }
+
+        // ---------- menu ----------
+
+        public void ShowMenu()
+        {
+            if (!_loaded) return;
+            SetBackground("bg_menu", 0.22f);
+            _fx.SetPetals(true);
+            ClearPopups();
+
+            RectTransform screen = UiKit.Full(_screenLayer, "MenuScreen");
+            ReplaceScreen(screen.gameObject);
+            var group = screen.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            StartCoroutine(Tween.Run(0.55f, Tween.EaseOutCubic, t => group.alpha = t));
+
+            // Ornament lines around the title.
+            MakeOrnament(screen, 430f);
+            Text title = UiKit.Label(screen, "Title", "MAHJONG", 132, UiKit.Cream);
+            PlaceCenter(title.rectTransform, new Vector2(0f, 335f), new Vector2(980f, 170f));
+            title.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.55f);
+
+            Text subtitle = UiKit.Label(screen, "Subtitle", "Сад плиток", 52, UiKit.Gold);
+            PlaceCenter(subtitle.rectTransform, new Vector2(0f, 225f), new Vector2(700f, 80f));
+            MakeOrnament(screen, 150f);
+
+            int nextLevel = SaveData.Unlocked;
+            LevelDef def = LevelCatalog.Get(nextLevel);
+            Text progress = UiKit.Label(screen, "Progress",
+                "Уровень " + (nextLevel + 1) + "  ·  " + def.ChapterName +
+                "   ★ " + SaveData.TotalStars + " / 300",
+                36, new Color(1f, 0.97f, 0.90f, 0.92f));
+            PlaceCenter(progress.rectTransform, new Vector2(0f, 55f), new Vector2(940f, 60f));
+
+            var buttons = new System.Collections.Generic.List<RectTransform>();
+            Button play = UiKit.PrimaryButton(screen, "Play",
+                "Играть  ·  " + (nextLevel + 1), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -80f), new Vector2(560f, 128f),
+                () =>
+                {
+                    AudioManager.Instance.Play("button");
+                    StartLevel(nextLevel);
+                }, "icon_play", UiKit.Jade);
+            buttons.Add((RectTransform)play.transform);
+
+            Button levels = UiKit.PrimaryButton(screen, "Levels", "Все уровни",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -245f), new Vector2(560f, 112f),
+                () =>
+                {
+                    AudioManager.Instance.Play("button");
+                    ShowMap();
+                }, "icon_levels", new Color(0.16f, 0.34f, 0.48f, 1f));
+            buttons.Add((RectTransform)levels.transform);
+
+            Button sound = UiKit.PrimaryButton(screen, "Sound",
+                SaveData.SoundOn ? "Звук включён" : "Звук выключен",
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -395f), new Vector2(560f, 112f),
+                null, SaveData.SoundOn ? "icon_sound_on" : "icon_sound_off",
+                new Color(0.30f, 0.26f, 0.42f, 1f));
+            sound.onClick.AddListener(() =>
+            {
+                SaveData.SoundOn = !SaveData.SoundOn;
+                SaveData.MusicOn = SaveData.SoundOn;
+                AudioManager.Instance.RefreshMusicMute();
+                AudioManager.Instance.Play("button");
+                ShowMenu();
+            });
+            buttons.Add((RectTransform)sound.transform);
+
+            // Cascade entrance.
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                RectTransform rect = buttons[i];
+                Vector2 home = rect.anchoredPosition;
+                rect.anchoredPosition = home + new Vector2(0f, -90f);
+                var buttonGroup = rect.gameObject.AddComponent<CanvasGroup>();
+                buttonGroup.alpha = 0f;
+                int delayIndex = i;
+                StartCoroutine(Tween.Run(0.55f, Tween.EaseOutBack, t =>
+                {
+                    rect.anchoredPosition = Vector2.Lerp(
+                        home + new Vector2(0f, -90f), home, Mathf.Clamp01(t));
+                    buttonGroup.alpha = Mathf.Clamp01(t * 1.6f);
+                }, null, 0.12f + delayIndex * 0.11f));
+            }
+
+            Text footer = UiKit.Label(screen, "Footer",
+                "100 уровней  ·  каждая раскладка имеет решение", 30,
+                new Color(1f, 0.97f, 0.90f, 0.65f), TextAnchor.MiddleCenter, false);
+            footer.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            footer.rectTransform.anchoredPosition = new Vector2(0f, 64f);
+            footer.rectTransform.sizeDelta = new Vector2(900f, 50f);
+        }
+
+        private void MakeOrnament(RectTransform parent, float y)
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                RectTransform line = UiKit.Box(parent, "Ornament", new Vector2(0.5f, 0.5f),
+                    new Vector2(side * 300f, y), new Vector2(300f, 5f));
+                var image = line.gameObject.AddComponent<Image>();
+                image.sprite = UiKit.Rounded;
+                image.type = Image.Type.Sliced;
+                image.color = new Color(UiKit.Gold.r, UiKit.Gold.g, UiKit.Gold.b, 0.85f);
+                image.raycastTarget = false;
+            }
+            RectTransform diamond = UiKit.Box(parent, "Diamond", new Vector2(0.5f, 0.5f),
+                new Vector2(0f, y), new Vector2(26f, 26f));
+            diamond.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            var diamondImage = diamond.gameObject.AddComponent<Image>();
+            diamondImage.sprite = UiKit.Rounded;
+            diamondImage.type = Image.Type.Sliced;
+            diamondImage.color = UiKit.Gold;
+            diamondImage.raycastTarget = false;
+        }
+
+        public static void PlaceCenter(RectTransform rect, Vector2 position, Vector2 size)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+        }
+
+        // ---------- navigation ----------
+
+        public void ShowMap()
+        {
+            SetBackground("bg_menu", 0.38f);
+            _fx.SetPetals(true);
+            ClearPopups();
+            RectTransform screen = UiKit.Full(_screenLayer, "MapScreen");
+            ReplaceScreen(screen.gameObject);
+            var map = screen.gameObject.AddComponent<LevelMapView>();
+            map.Init(this);
+        }
+
+        public void StartLevel(int level)
+        {
+            SetBackground("bg_game", 0.30f);
+            _fx.SetPetals(false);
+            ClearPopups();
+            RectTransform screen = UiKit.Full(_screenLayer, "GameScreen");
+            ReplaceScreen(screen.gameObject);
+            var game = screen.gameObject.AddComponent<GameScreen>();
+            game.Init(this, level);
+        }
+
+        public void ClearPopups()
+        {
+            for (int i = _popupLayer.childCount - 1; i >= 0; i--)
+                Destroy(_popupLayer.GetChild(i).gameObject);
+        }
+    }
+
+    /// <summary>Cover-fit background for portrait and landscape.</summary>
+    public sealed class AspectFill : MonoBehaviour
+    {
+        private RectTransform _rect;
+        private Image _image;
+        private Vector2 _lastParentSize;
+        private Sprite _lastSprite;
+
+        private void Awake()
+        {
+            _rect = (RectTransform)transform;
+            _image = GetComponent<Image>();
+        }
+
+        private void Update()
+        {
+            if (_rect.parent == null) return;
+            var parent = (RectTransform)_rect.parent;
+            Vector2 size = parent.rect.size;
+            if (size == _lastParentSize && _image.sprite == _lastSprite) return;
+            _lastParentSize = size;
+            _lastSprite = _image.sprite;
+            if (size.x < 10f || size.y < 10f) return;
+
+            float aspect = 0.5625f;
+            if (_image.sprite != null && _image.sprite.texture.height > 0)
+                aspect = _image.sprite.texture.width / (float)_image.sprite.texture.height;
+            float parentAspect = size.x / size.y;
+            float w, h;
+            if (parentAspect > aspect)
+            {
+                w = size.x;
+                h = size.x / aspect;
+            }
+            else
+            {
+                h = size.y;
+                w = size.y * aspect;
+            }
+            _rect.anchorMin = new Vector2(0.5f, 0.5f);
+            _rect.anchorMax = new Vector2(0.5f, 0.5f);
+            _rect.pivot = new Vector2(0.5f, 0.5f);
+            _rect.anchoredPosition = Vector2.zero;
+            _rect.sizeDelta = new Vector2(w * 1.04f, h * 1.04f);
+        }
+    }
+}
